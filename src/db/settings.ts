@@ -1,5 +1,5 @@
 import { getDb } from "./core";
-import { isLibrarySyncSource, LibrarySyncSource } from "../smartLists";
+import { isLibrarySyncSource, LibrarySyncSource, parseSkipMin, SkipRule } from "../smartLists";
 
 export async function getSetting(key: string): Promise<string | null> {
     const db = await getDb();
@@ -23,6 +23,22 @@ export const EXCLUDE_DISLIKED_KEY = "exclude_disliked_from_lists";
 
 export async function getExcludeDisliked(): Promise<boolean> {
     return (await getSetting(EXCLUDE_DISLIKED_KEY)) !== "0";
+}
+
+/**
+ * "Hide often-skipped songs from the auto lists" and its two thresholds. The
+ * switches default on; the minimum is stored as a number string (see parseSkipMin).
+ */
+export const EXCLUDE_SKIPPED_KEY = "exclude_skipped_from_lists";
+export const SKIP_EXCLUDE_MIN_KEY = "skip_exclude_min";
+export const SKIP_EXCLUDE_MORE_THAN_PLAYS_KEY = "skip_exclude_more_than_plays";
+
+export async function getSkipRule(): Promise<SkipRule> {
+    return {
+        enabled: (await getSetting(EXCLUDE_SKIPPED_KEY)) !== "0",
+        min: parseSkipMin(await getSetting(SKIP_EXCLUDE_MIN_KEY)),
+        moreThanPlays: (await getSetting(SKIP_EXCLUDE_MORE_THAN_PLAYS_KEY)) !== "0",
+    };
 }
 
 // ---- Last-playback restore -------------------------------------------------

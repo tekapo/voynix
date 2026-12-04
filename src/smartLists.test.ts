@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isLibrarySyncSource, libraryListTracks, mostPlayed, recentlyAdded, recentlyPlayed } from "./smartLists";
+import { isLibrarySyncSource, isOftenSkipped, libraryListTracks, mostPlayed, parseSkipMin, recentlyAdded, recentlyPlayed, SkipRule } from "./smartLists";
 import { Track } from "./types";
 
 function track(overrides: Partial<Track>): Track {
@@ -84,14 +84,55 @@ describe("excluding thumbs-down tracks", () => {
     });
 
     it("drops them from the three auto lists when excludeDisliked is on", () => {
-        expect(mostPlayed(tracks, true).map(t => t.id)).toEqual(["good"]);
-        expect(recentlyAdded(tracks, true).map(t => t.id)).toEqual(["good"]);
-        expect(recentlyPlayed(tracks, true).map(t => t.id)).toEqual(["good"]);
+        expect(mostPlayed(tracks, { excludeDisliked: true }).map(t => t.id)).toEqual(["good"]);
+        expect(recentlyAdded(tracks, { excludeDisliked: true }).map(t => t.id)).toEqual(["good"]);
+        expect(recentlyPlayed(tracks, { excludeDisliked: true }).map(t => t.id)).toEqual(["good"]);
     });
 
     it("still lists them in All Songs, and only the auto lists feel the option via libraryListTracks", () => {
-        expect(libraryListTracks("all_songs", tracks, true).map(t => t.id)).toEqual(["good", "bad"]);
-        expect(libraryListTracks("most_played", tracks, true).map(t => t.id)).toEqual(["good"]);
-        expect(libraryListTracks("most_played", tracks, false).map(t => t.id)).toEqual(["bad", "good"]);
+        expect(libraryListTracks("all_songs", tracks, { excludeDisliked: true }).map(t => t.id)).toEqual(["good", "bad"]);
+        expect(libraryListTracks("most_played", tracks, { excludeDisliked: true }).map(t => t.id)).toEqual(["good"]);
+        expect(libraryListTracks("most_played", tracks).map(t => t.id)).toEqual(["bad", "good"]);
+    });
+});
+
+describe("excluding often-skipped tracks", () => {
+    const rule: SkipRule = { enabled: true, min: 3, moreThanPlays: true };
+
+    it("needs the minimum number of skips", () => {
+        expect(isOftenSkipped(track({ skip_count: 2 }), rule)).toBe(false);
+        expect(isOftenSkipped(track({ skip_count: 3 }), rule)).toBe(true);
+    });
+
+    it("keeps a track whose plays caught up, unless that condition is off", () => {
+        const t = track({ skip_count: 3, play_count: 3 });
+        expect(isOftenSkipped(t, rule)).toBe(false);
+        expect(isOftenSkipped(t, { ...rule, moreThanPlays: false })).toBe(true);
+    });
+
+    it("never drops a thumbs-up track, and does nothing when the rule is off", () => {
+        expect(isOftenSkipped(track({ skip_count: 9, favorite: 1 }), rule)).toBe(false);
+        expect(isOftenSkipped(track({ skip_count: 9 }), { ...rule, enabled: false })).toBe(false);
+    });
+
+    it("applies to the three auto lists but not All Songs or Favorites", () => {
+        const tracks = [
+            track({ id: "keep", play_count: 5, added_at: 1, last_played: 1 }),
+            track({ id: "skipped", play_count: 1, skip_count: 4, added_at: 2, last_played: 2 }),
+        ];
+        const filter = { skipRule: rule };
+        expect(mostPlayed(tracks, filter).map(t => t.id)).toEqual(["keep"]);
+        expect(recentlyAdded(tracks, filter).map(t => t.id)).toEqual(["keep"]);
+        expect(recentlyPlayed(tracks, filter).map(t => t.id)).toEqual(["keep"]);
+        expect(libraryListTracks("all_songs", tracks, filter)).toHaveLength(2);
+    });
+
+    it("falls back to 3 for a missing or out-of-range minimum", () => {
+        expect(parseSkipMin(null)).toBe(3);
+        expect(parseSkipMin("0")).toBe(3);
+        expect(parseSkipMin("11")).toBe(3);
+        expect(parseSkipMin("abc")).toBe(3);
+        expect(parseSkipMin("1")).toBe(1);
+        expect(parseSkipMin("10")).toBe(10);
     });
 });

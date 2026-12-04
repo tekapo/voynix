@@ -260,6 +260,8 @@
     "discTrack": "Disc / Track",
     "discNumber": "Disc number",
     "trackNumber": "Track number",
+    "skipCount": "Skips: {{count}}",
+    "excludedFromLists": "Left out of auto lists",
     "neverPlayed": "Never played",
     "added": "Added {{date}}",
     "audio": "Audio",
@@ -506,7 +508,12 @@
     "close": "Close",
     "tabRemote": "Echo",
     "excludeDisliked": "Hide thumbs-down songs from auto lists",
-    "excludeDislikedHint": "Most Played, Recently Added and Recently Played skip songs you gave a thumbs down."
+    "excludeDislikedHint": "Most Played, Recently Added and Recently Played skip songs you gave a thumbs down.",
+    "excludeSkipped": "Hide often-skipped songs from auto lists",
+    "skipMin": "Minimum skips",
+    "skipMinOption": "{{count}} or more skips",
+    "skipMoreThanPlays": "Only when skips outnumber plays",
+    "excludeSkippedHint": "Auto lists leave out songs you often skip. Thumbs-up songs are never left out."
   },
   "libraryColumns": {
     "meta_one": "{{count, number}} song · {{minutes}} min",

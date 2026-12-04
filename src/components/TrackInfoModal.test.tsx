@@ -185,3 +185,22 @@ describe("TrackInfoModal", () => {
         expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     });
 });
+
+describe("TrackInfoModal skip count", () => {
+    const rule = { enabled: true, min: 3, moreThanPlays: true };
+    const show = (skip_count: number) => render(
+        <TrackInfoModal track={{ ...track, skip_count }} onClose={() => {}} onSave={async () => {}}
+            onShowInFinder={() => {}} skipRule={rule} />);
+
+    it("shows the count, and says when the track is left out of the auto lists", async () => {
+        show(5);
+        expect(await screen.findByText("Skips: 5")).toBeInTheDocument();
+        expect(screen.getByText("Left out of auto lists")).toBeInTheDocument();
+    });
+
+    it("says nothing about the lists below the threshold", async () => {
+        show(1);
+        expect(await screen.findByText("Skips: 1")).toBeInTheDocument();
+        expect(screen.queryByText("Left out of auto lists")).not.toBeInTheDocument();
+    });
+});

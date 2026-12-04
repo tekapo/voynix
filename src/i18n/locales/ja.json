@@ -257,6 +257,8 @@
     "discTrack": "ディスク / トラック",
     "discNumber": "ディスク番号",
     "trackNumber": "トラック番号",
+    "skipCount": "スキップ {{count}}回",
+    "excludedFromLists": "自動リストから除外中",
     "neverPlayed": "再生履歴なし",
     "added": "追加日: {{date}}",
     "audio": "オーディオ",
@@ -499,7 +501,12 @@
     "close": "閉じる",
     "tabRemote": "Echo",
     "excludeDisliked": "低評価の曲を自動リストから除外",
-    "excludeDislikedHint": "「よく再生する曲」「最近追加した曲」「最近再生した曲」から、低評価（👎）の曲を除きます。"
+    "excludeDislikedHint": "「よく再生する曲」「最近追加した曲」「最近再生した曲」から、低評価（👎）の曲を除きます。",
+    "excludeSkipped": "よくスキップする曲を自動リストから除外",
+    "skipMin": "除外するスキップ回数",
+    "skipMinOption": "スキップ {{count}}回以上",
+    "skipMoreThanPlays": "再生数より多いときだけ",
+    "excludeSkippedHint": "自動リストから、よく飛ばす曲を除きます。高評価（👍）の曲は除きません。"
   },
   "libraryColumns": {
     "meta_other": "{{count, number}}曲 · {{minutes}}分",

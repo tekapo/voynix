@@ -3,6 +3,7 @@ package com.voynix.playback
 import android.os.Bundle
 import androidx.media3.session.MediaConstants
 import com.voynix.data.db.TrackWithStats
+import com.voynix.logic.SkipRule
 import com.voynix.logic.albumOf
 import com.voynix.logic.artistOf
 import com.voynix.logic.mostPlayed
@@ -106,13 +107,14 @@ fun browseTreeChildren(
     page: Int,
     pageSize: Int,
     excludeDisliked: Boolean = false,
+    skipRule: SkipRule? = null,
 ): List<TrackWithStats>? {
     val matched = when {
         parentId == ALL_SONGS_ID -> allTracks
         parentId == FAVORITES_ID -> allTracks.filter { it.track.favorite }
-        parentId == MOST_PLAYED_ID -> mostPlayed(allTracks, excludeDisliked)
-        parentId == RECENTLY_ADDED_ID -> recentlyAdded(allTracks, excludeDisliked)
-        parentId == RECENTLY_PLAYED_ID -> recentlyPlayed(allTracks, excludeDisliked)
+        parentId == MOST_PLAYED_ID -> mostPlayed(allTracks, excludeDisliked, skipRule)
+        parentId == RECENTLY_ADDED_ID -> recentlyAdded(allTracks, excludeDisliked, skipRule)
+        parentId == RECENTLY_PLAYED_ID -> recentlyPlayed(allTracks, excludeDisliked, skipRule)
         artistNameOfFolder(parentId) != null -> allTracks.filter { artistOf(it) == artistNameOfFolder(parentId) }
         albumNameOfFolder(parentId) != null -> allTracks.filter { albumOf(it) == albumNameOfFolder(parentId) }
         else -> return null

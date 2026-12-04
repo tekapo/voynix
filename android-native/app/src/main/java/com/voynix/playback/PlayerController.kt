@@ -7,6 +7,7 @@ import androidx.media3.common.Player
 import com.voynix.artwork.AlbumArtResolver
 import com.voynix.data.db.PlayEventEntity
 import com.voynix.data.db.SettingEntity
+import com.voynix.data.db.SkipEventEntity
 import com.voynix.data.db.TrackEntity
 import com.voynix.data.db.VoynixDatabase
 import com.voynix.logic.BuildOrderOpts
@@ -140,6 +141,8 @@ class PlayerController(
 
     private var listenProgress = ListenProgress.empty()
     private var countedCurrentTrack = false
+    /** True once this load was recorded as a skip, so "next" at the end of the queue can't count it twice. */
+    private var skippedCurrentTrack = false
     private var pollJob: Job? = null
     private var lastPersistedAt = 0L
 
@@ -305,6 +308,7 @@ class PlayerController(
         flushPodcastPosition() // in case the *outgoing* track was, unusually, a podcast
         listenProgress = ListenProgress.empty()
         countedCurrentTrack = false
+        skippedCurrentTrack = false
         val token = ++playToken
         currentIsPodcast = false
         currentPlayState = PlayState.UNPLAYED
@@ -445,6 +449,7 @@ class PlayerController(
 
         listenProgress = ListenProgress.empty()
         countedCurrentTrack = false
+        skippedCurrentTrack = false
         val token = ++playToken
 
         val mediaItem = buildMediaItem(track)
@@ -613,6 +618,7 @@ class PlayerController(
         listenProgress = ListenProgress(last = positionSecs, secs = 0.0)
         lastSavedPodcastPos = positionSecs
         countedCurrentTrack = false
+        skippedCurrentTrack = false
 
         _uiState.value = _uiState.value.copy(
             queue = tracks,
@@ -669,7 +675,12 @@ class PlayerController(
         playOrderPos(pos, playWhenReady = true)
     }
 
-    fun next() = scope.launch { advance(dir = 1, naturalEnd = false) }
+    /** The listener's own "next" (UI, notification, car, headset); automatic advances call [advance] directly. */
+    fun next() = scope.launch {
+        recordSkipIfEarly()
+        advance(dir = 1, naturalEnd = false)
+    }
+
     fun previous() = scope.launch { advance(dir = -1, naturalEnd = false) }
 
     fun toggleShuffle() = setShuffle(!_uiState.value.shuffle)
@@ -839,6 +850,23 @@ class PlayerController(
                     id = UUID.randomUUID().toString(),
                     trackKey = trackKey,
                     playedAt = System.currentTimeMillis(),
+                    deviceId = getDeviceId(),
+                )
+            )
+        }
+    }
+
+    /** Leaving a track before its play counted is a skip. Podcasts aren't counted. */
+    private fun recordSkipIfEarly() {
+        if (currentIsPodcast || countedCurrentTrack || skippedCurrentTrack) return
+        val trackKey = _uiState.value.currentTrack?.trackKey ?: return
+        skippedCurrentTrack = true
+        scope.launch {
+            db.skipEventDao().insert(
+                SkipEventEntity(
+                    id = UUID.randomUUID().toString(),
+                    trackKey = trackKey,
+                    skippedAt = System.currentTimeMillis(),
                     deviceId = getDeviceId(),
                 )
             )

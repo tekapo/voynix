@@ -57,7 +57,12 @@ fun TrackRow(
         } else {
             stringResource(R.string.track_row_unplayed)
         }
-        listOfNotNull(artistText, playedText).joinToString(" · ")
+        val skippedText = if (item.skipCount > 0) {
+            stringResource(R.string.track_row_skipped_times, item.skipCount)
+        } else {
+            null
+        }
+        listOfNotNull(artistText, playedText, skippedText).joinToString(" · ")
     }
 
     ListItem(

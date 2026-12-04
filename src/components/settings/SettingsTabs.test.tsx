@@ -23,6 +23,8 @@ function makeProps(over: Partial<Props> = {}): Props {
         onTogglePathColumn: () => {},
         excludeDisliked: true,
         onToggleExcludeDisliked: () => {},
+        skipRule: { enabled: true, min: 3, moreThanPlays: true },
+        onChangeSkipRule: () => {},
         podcastNoShuffle: false,
         onTogglePodcastNoShuffle: () => {},
         serverAutostart: false,
@@ -266,5 +268,26 @@ describe("About tab", () => {
         fireEvent.click(btn);
         expect(screen.queryByText("LICENSE TEXT")).toBeNull();
         vi.unstubAllGlobals();
+    });
+});
+
+describe("Library tab: often-skipped exclusion", () => {
+    it("changes each part of the rule", () => {
+        const onChangeSkipRule = vi.fn();
+        render(<SettingsModal {...makeProps({ onChangeSkipRule })} />);
+        openTab("Library");
+        fireEvent.change(screen.getByRole("combobox", { name: "Minimum skips" }), { target: { value: "5" } });
+        expect(onChangeSkipRule).toHaveBeenLastCalledWith({ min: 5 });
+        fireEvent.click(screen.getByRole("checkbox", { name: "Only when skips outnumber plays" }));
+        expect(onChangeSkipRule).toHaveBeenLastCalledWith({ moreThanPlays: false });
+        fireEvent.click(screen.getByRole("checkbox", { name: "Hide often-skipped songs from auto lists" }));
+        expect(onChangeSkipRule).toHaveBeenLastCalledWith({ enabled: false });
+    });
+
+    it("disables the thresholds while the switch is off", () => {
+        render(<SettingsModal {...makeProps({ skipRule: { enabled: false, min: 3, moreThanPlays: true } })} />);
+        openTab("Library");
+        expect(screen.getByRole("combobox", { name: "Minimum skips" })).toBeDisabled();
+        expect(screen.getByRole("checkbox", { name: "Only when skips outnumber plays" })).toBeDisabled();
     });
 });

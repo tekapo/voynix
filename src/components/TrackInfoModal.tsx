@@ -12,6 +12,7 @@ import { formatBytes } from '../format';
 import { Icon } from './Icon';
 import { useModalKeys } from '../hooks/useModalKeys';
 import i18n from '../i18n';
+import { isOftenSkipped, SkipRule } from "../smartLists";
 
 /** Read-only technical + tag info from `get_track_file_info` (Rust). */
 interface TrackFileInfo {
@@ -49,6 +50,8 @@ interface TrackInfoModalProps {
     onShowInFinder: (track: Track) => void;
     /** Genres already in the library, offered as input suggestions. */
     genreSuggestions?: string[];
+    /** The "often skipped" rule, to say when the track is left out of the auto lists. */
+    skipRule?: SkipRule;
 }
 
 const formatChannels = (n: number | null, t: TFunction): string => {
@@ -92,7 +95,7 @@ type Tab = 'details' | 'file';
  * body (the active tab), and a fixed footer — so Save/Cancel never scroll out
  * of view the way they did in the single-column v1 of this dialog.
  */
-export const TrackInfoModal: React.FC<TrackInfoModalProps> = ({ track, onClose, onSave, onShowInFinder, genreSuggestions = [] }) => {
+export const TrackInfoModal: React.FC<TrackInfoModalProps> = ({ track, onClose, onSave, onShowInFinder, genreSuggestions = [], skipRule }) => {
     const { t } = useTranslation();
     const [info, setInfo] = useState<TrackFileInfo | null>(null);
     const [loading, setLoading] = useState(false);
@@ -266,6 +269,12 @@ export const TrackInfoModal: React.FC<TrackInfoModalProps> = ({ track, onClose, 
                                 <span className="info-modal-chip">
                                     <Icon name="play" size={12} /> {track.play_count ?? 0}
                                 </span>
+                                <span className="info-modal-chip">
+                                    {t('trackInfo.skipCount', { count: track.skip_count ?? 0 })}
+                                </span>
+                                {skipRule && isOftenSkipped(track, skipRule) && (
+                                    <span className="info-modal-chip">{t('trackInfo.excludedFromLists')}</span>
+                                )}
                                 <span className="info-modal-chip">
                                     {track.last_played ? new Date(track.last_played).toLocaleDateString(i18n.language) : t('trackInfo.neverPlayed')}
                                 </span>

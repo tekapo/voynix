@@ -301,6 +301,54 @@ class PlayerControllerTest {
         assertFalse(controller.uiState.value.isPlaying)
     }
 
+    private fun skips(): List<String> = kotlinx.coroutines.runBlocking {
+        // No skip recorded yet means no device_id persisted yet either.
+        val deviceId = db.settingsDao().get("device_id") ?: return@runBlocking emptyList()
+        db.skipEventDao().getLocalSkipEventsSince(deviceId, 0L).map { it.trackKey }
+    }
+
+    @Test
+    fun `next before the play counts records a skip`() = runTest {
+        val controller = newController(this)
+        controller.setQueueAndPlay(listOf(track("t1"), track("t2")), startIndex = 0)
+        advanceUntilIdle()
+        controller.next()
+        advanceUntilIdle()
+        assertEquals(listOf("kt1"), skips())
+    }
+
+    @Test
+    fun `next twice at the end of the queue records one skip`() = runTest {
+        val controller = newController(this)
+        controller.setQueueAndPlay(listOf(track("t1")), startIndex = 0)
+        advanceUntilIdle()
+        controller.setRepeat(com.voynix.logic.RepeatMode.OFF)
+        controller.next()
+        controller.next()
+        advanceUntilIdle()
+        assertEquals(listOf("kt1"), skips())
+    }
+
+    @Test
+    fun `a track that ends by itself is not a skip`() = runTest {
+        val controller = newController(this)
+        controller.setQueueAndPlay(listOf(track("t1"), track("t2")), startIndex = 0)
+        advanceUntilIdle()
+        listener.onPlaybackStateChanged(Player.STATE_ENDED)
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), skips())
+    }
+
+    @Test
+    fun `next on a podcast is not a skip`() = runTest {
+        val controller = newController(this)
+        controller.setQueueAndPlay(listOf(track("t1").copy(kind = "podcast"), track("t2")), startIndex = 0)
+        advanceUntilIdle()
+        controller.next()
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), skips())
+    }
+
     @Test
     fun `a play is recorded once the listen threshold is reached and persisted to play_events`() {
         val dispatcher = StandardTestDispatcher()
@@ -336,6 +384,11 @@ class PlayerControllerTest {
         val events = kotlinx.coroutines.runBlocking { db.playEventDao().getLocalPlayEvents(deviceIdOf(db)) }
         assertEquals(1, events.size)
         assertEquals("k1", events[0].trackKey)
+
+        // Next after the play counted is not a skip.
+        controller.next()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(emptyList<String>(), skips())
     }
 
     @Test

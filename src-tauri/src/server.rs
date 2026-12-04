@@ -107,6 +107,14 @@ pub struct PlayEvent {
     pub device_id: String,
 }
 
+/// One entry of the skip log, the twin of [`PlayEvent`].
+#[derive(Clone, Serialize, Deserialize)]
+pub struct SkipEvent {
+    pub track_key: String,
+    pub skipped_at: i64,
+    pub device_id: String,
+}
+
 /// A non-destructive per-album cover override (see `album_covers` in db.ts),
 /// keyed by (artist, album) — not album alone, so two artists' self-titled (or
 /// both-untagged) albums don't collide onto one cover.
@@ -139,6 +147,9 @@ pub struct SyncSnapshot {
     pub play_events: Vec<PlayEvent>,
     /// Absent from older peers.
     #[serde(default)]
+    pub skip_events: Vec<SkipEvent>,
+    /// Absent from older peers.
+    #[serde(default)]
     pub album_covers: Vec<AlbumCover>,
     /// Absent from older peers.
     #[serde(default)]
@@ -149,6 +160,12 @@ pub struct SyncSnapshot {
 pub struct IncomingEvent {
     pub track_key: String,
     pub played_at: i64,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct IncomingSkip {
+    pub track_key: String,
+    pub skipped_at: i64,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -176,6 +193,8 @@ pub struct IncomingStats {
     #[serde(default)]
     pub events: Vec<IncomingEvent>,
     #[serde(default)]
+    pub skips: Vec<IncomingSkip>,
+    #[serde(default)]
     pub favorites: Vec<FavoriteUpdate>,
     #[serde(default)]
     pub play_states: Vec<PlayStateUpdate>,
@@ -188,6 +207,7 @@ impl IncomingStats {
     /// entries that could each hold up to the 2 MiB request body.
     fn fields_within_limits(&self) -> bool {
         self.events.iter().all(|e| e.track_key.len() <= MAX_TRACK_KEY_LEN)
+            && self.skips.iter().all(|e| e.track_key.len() <= MAX_TRACK_KEY_LEN)
             && self.favorites.iter().all(|f| f.track_key.len() <= MAX_TRACK_KEY_LEN)
             && self
                 .play_states
@@ -197,7 +217,7 @@ impl IncomingStats {
 
     /// Counts an empty push as 1, so a stream of them can't grow the inbox past its cap.
     fn entry_count(&self) -> usize {
-        (self.events.len() + self.favorites.len() + self.play_states.len()).max(1)
+        (self.events.len() + self.skips.len() + self.favorites.len() + self.play_states.len()).max(1)
     }
 }
 
@@ -692,7 +712,7 @@ pub(crate) const MAX_CONNECTIONS: usize = 64;
 /// Per client address, so one device on the LAN can't use up all of `MAX_CONNECTIONS`.
 /// The Android client downloads four files at a time.
 pub(crate) const MAX_CONNECTIONS_PER_IP: usize = 16;
-/// Cap on queued stats entries (events + favorites + play states) awaiting the frontend.
+/// Cap on queued stats entries (events + skips + favorites + play states) awaiting the frontend.
 const MAX_INBOX_ENTRIES: usize = 500_000;
 const MAX_PEERS: usize = 32;
 const MAX_DEVICE_ID_LEN: usize = 128;
@@ -815,6 +835,7 @@ fn sanitize_snapshot(snap: &SyncSnapshot) -> SyncSnapshot {
             })
             .collect(),
         play_events: snap.play_events.clone(),
+        skip_events: snap.skip_events.clone(),
         album_covers: snap.album_covers.clone(),
         artist_covers: snap.artist_covers.clone(),
     }
@@ -1042,6 +1063,7 @@ mod tests {
                 added_at: None,
             }],
             play_events: vec![],
+            skip_events: vec![],
             album_covers: vec![],
             artist_covers: vec![],
         }
@@ -1061,6 +1083,7 @@ mod tests {
         let item = |id: &str| IncomingStats {
             device_id: id.into(),
             events: vec![],
+            skips: vec![],
             favorites: vec![],
             play_states: vec![],
         };
@@ -1079,6 +1102,7 @@ mod tests {
         srv.inbox.push(IncomingStats {
             device_id: "phone-1".into(),
             events: vec![IncomingEvent { track_key: "k1".into(), played_at: 5 }],
+            skips: vec![],
             favorites: vec![],
             play_states: vec![],
         });
@@ -1122,6 +1146,25 @@ mod tests {
         )
         .unwrap();
         assert!(stats.play_states.is_empty());
+        // ...and predates skip counting.
+        assert!(stats.skips.is_empty());
+        let snapshot: SyncSnapshot = serde_json::from_str(
+            r#"{"device_id":"mac","generated_at":1,"playlists":[],"tracks":[],"play_events":[]}"#,
+        )
+        .unwrap();
+        assert!(snapshot.skip_events.is_empty());
+    }
+
+    #[test]
+    fn skips_count_against_the_inbox_cap_and_key_limit() {
+        let mut stats: IncomingStats = serde_json::from_str(
+            r#"{"device_id":"phone-1","skips":[{"track_key":"k","skipped_at":1},{"track_key":"k","skipped_at":2}]}"#,
+        )
+        .unwrap();
+        assert_eq!(stats.entry_count(), 2);
+        assert!(stats.fields_within_limits());
+        stats.skips[0].track_key = "k".repeat(MAX_TRACK_KEY_LEN + 1);
+        assert!(!stats.fields_within_limits());
     }
 
     // --- HTTP contract (router driven directly, no socket) ---
@@ -1266,6 +1309,7 @@ mod tests {
         state.lock().unwrap().inbox.push(IncomingStats {
             device_id: "phone-1".into(),
             events: vec![IncomingEvent { track_key: "k".into(), played_at: 1 }; MAX_INBOX_ENTRIES],
+            skips: vec![],
             favorites: vec![],
             play_states: vec![],
         });
@@ -1325,7 +1369,7 @@ mod tests {
 
     #[test]
     fn an_empty_push_still_counts_toward_the_inbox_cap() {
-        let empty = IncomingStats { device_id: "p".into(), events: vec![], favorites: vec![], play_states: vec![] };
+        let empty = IncomingStats { device_id: "p".into(), events: vec![], skips: vec![], favorites: vec![], play_states: vec![] };
         assert_eq!(empty.entry_count(), 1);
     }
 
@@ -1537,6 +1581,7 @@ mod tests {
             .json(&IncomingStats {
                 device_id: "phone-9".into(),
                 events: vec![IncomingEvent { track_key: "key-a".into(), played_at: 42 }],
+                skips: vec![],
                 favorites: vec![FavoriteUpdate {
                     track_key: "key-b".into(),
                     favorite: 1,
@@ -1587,6 +1632,7 @@ mod tests {
             s.inbox.push(IncomingStats {
                 device_id: "phone-1".into(),
                 events: vec![],
+                skips: vec![],
                 favorites: vec![],
                 play_states: vec![],
             });

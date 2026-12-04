@@ -37,6 +37,7 @@
 
     <!-- Track row -->
     <string name="track_row_played_times">%1$d回再生済み</string>
+    <string name="track_row_skipped_times">%1$d回スキップ</string>
     <string name="track_row_unplayed">未再生</string>
     <string name="track_row_now_playing">再生中</string>
     <string name="track_row_thumb_up">高評価</string>
@@ -183,6 +184,11 @@
     <string name="auto_albums">アルバム</string>
     <string name="settings_exclude_disliked">低評価の曲を自動リストから除外</string>
     <string name="settings_exclude_disliked_detail">「よく再生する曲」「最近追加した曲」「最近再生した曲」から、低評価の曲を除きます</string>
+    <string name="settings_exclude_skipped">よくスキップする曲を自動リストから除外</string>
+    <string name="settings_exclude_skipped_detail">自動リストから、よく飛ばす曲を除きます。高評価の曲は除きません</string>
+    <string name="settings_skip_min">除外するスキップ回数</string>
+    <string name="settings_skip_min_value">スキップ %1$d回以上</string>
+    <string name="settings_skip_more_than_plays">再生数より多いときだけ</string>
     <string name="auto_favorites">お気に入り</string>
     <string name="auto_most_played">よく再生する曲</string>
     <string name="auto_recently_added">最近追加した項目</string>

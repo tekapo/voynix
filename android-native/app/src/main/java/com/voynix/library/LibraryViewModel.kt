@@ -6,6 +6,7 @@ import com.voynix.data.db.PlaylistEntity
 import com.voynix.data.db.TrackEntity
 import com.voynix.data.db.TrackWithStats
 import com.voynix.data.db.VoynixDatabase
+import com.voynix.data.db.observeSkipRule
 import com.voynix.logic.EXCLUDE_DISLIKED_KEY
 import com.voynix.logic.albumOf
 import com.voynix.logic.artistOf
@@ -79,17 +80,20 @@ class LibraryViewModel(private val db: VoynixDatabase) : ViewModel() {
     val excludeDisliked: StateFlow<Boolean> =
         db.settingsDao().observe(EXCLUDE_DISLIKED_KEY).map(::parseExcludeDisliked).stateIn(viewModelScope, whileUsed, true)
 
+    // What the three auto lists leave out: thumbs-down songs and often-skipped ones.
+    private val autoListFilter = combine(excludeDisliked, db.settingsDao().observeSkipRule(), ::Pair)
+
     val viewTracks: StateFlow<List<TrackWithStats>> =
-        combine(_viewMode, _viewFilter, allTracks, playlistTracks, excludeDisliked) { mode, filter, all, plTracks, hideDisliked ->
+        combine(_viewMode, _viewFilter, allTracks, playlistTracks, autoListFilter) { mode, filter, all, plTracks, (hideDisliked, skipRule) ->
             when (mode) {
                 ViewMode.PLAYLIST -> plTracks
                 ViewMode.ALL_SONGS -> sortNatural(all)
                 ViewMode.ARTISTS -> if (filter != null) sortNatural(all.filter { artistOf(it) == filter }) else emptyList()
                 ViewMode.ALBUMS -> if (filter != null) sortNatural(all.filter { albumOf(it) == filter }) else emptyList()
                 ViewMode.FAVORITES -> sortNatural(all.filter { it.track.favorite })
-                ViewMode.MOST_PLAYED -> mostPlayed(all, hideDisliked)
-                ViewMode.RECENTLY_ADDED -> recentlyAdded(all, hideDisliked)
-                ViewMode.RECENTLY_PLAYED -> recentlyPlayed(all, hideDisliked)
+                ViewMode.MOST_PLAYED -> mostPlayed(all, hideDisliked, skipRule)
+                ViewMode.RECENTLY_ADDED -> recentlyAdded(all, hideDisliked, skipRule)
+                ViewMode.RECENTLY_PLAYED -> recentlyPlayed(all, hideDisliked, skipRule)
             }
         }.stateIn(viewModelScope, whileUsed, emptyList())
 

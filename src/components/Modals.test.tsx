@@ -22,6 +22,8 @@ function makeProps(over: Partial<React.ComponentProps<typeof SettingsModal>> = {
         onTogglePathColumn: () => {},
         excludeDisliked: true,
         onToggleExcludeDisliked: () => {},
+        skipRule: { enabled: true, min: 3, moreThanPlays: true },
+        onChangeSkipRule: () => {},
         podcastNoShuffle: true,
         onTogglePodcastNoShuffle: () => {},
         serverAutostart: true,

@@ -37,6 +37,7 @@
 
     <!-- Track row -->
     <string name="track_row_played_times">Played %1$d×</string>
+    <string name="track_row_skipped_times">Skipped %1$d×</string>
     <string name="track_row_unplayed">Unplayed</string>
     <string name="track_row_now_playing">Now playing</string>
     <string name="track_row_thumb_up">Thumbs up</string>
@@ -183,6 +184,11 @@
     <string name="auto_albums">Albums</string>
     <string name="settings_exclude_disliked">Hide thumbs-down songs from auto lists</string>
     <string name="settings_exclude_disliked_detail">Most Played, Recently Added and Recently Played skip songs you gave a thumbs down</string>
+    <string name="settings_exclude_skipped">Hide often-skipped songs from auto lists</string>
+    <string name="settings_exclude_skipped_detail">Auto lists leave out songs you often skip. Thumbs-up songs are never left out</string>
+    <string name="settings_skip_min">Minimum skips</string>
+    <string name="settings_skip_min_value">%1$d or more skips</string>
+    <string name="settings_skip_more_than_plays">Only when skips outnumber plays</string>
     <string name="auto_favorites">Favorites</string>
     <string name="auto_most_played">Most Played</string>
     <string name="auto_recently_added">Recently Added</string>

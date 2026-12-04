@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.withTransaction
 import com.voynix.data.db.PlayEventEntity
 import com.voynix.data.db.SettingEntity
+import com.voynix.data.db.SkipEventEntity
 import com.voynix.data.db.VoynixDatabase
 import com.voynix.logic.LocalMirrorPlaylist
 import com.voynix.logic.LocalMirrorTrack
@@ -115,7 +116,7 @@ class SyncEngine(
             }
         }
 
-        applyManifestStats(manifestTracks, snapshot.playEvents)
+        applyManifestStats(manifestTracks, snapshot.playEvents, snapshot.skipEvents)
         applyAlbumCovers(snapshot.albumCovers)
         applyArtistCovers(snapshot.artistCovers)
 
@@ -174,19 +175,22 @@ class SyncEngine(
         val lastFullPush = settings.get(LAST_STATS_FULL_PUSH_KEY)?.toLongOrNull() ?: 0L
         val fullPush = now - lastFullPush >= FULL_PUSH_INTERVAL_MS
         val events = db.playEventDao().getLocalPlayEventsSince(deviceId, if (fullPush) 0L else lastPush)
+        val skips = db.skipEventDao().getLocalSkipEventsSince(deviceId, if (fullPush) 0L else lastPush)
         val favorites = db.trackDao().getLocalFavorites()
         val playStates = db.trackDao().getLocalPlayStates()
         // Batched: the Mac rejects request bodies over its default limit (2 MB), which
         // a first push of a long play history would otherwise exceed forever.
-        val batches = events.chunked(EVENTS_PER_REQUEST).ifEmpty { listOf(emptyList()) }
-        batches.forEachIndexed { i, batch ->
+        val eventBatches = events.chunked(EVENTS_PER_REQUEST)
+        val skipBatches = skips.chunked(EVENTS_PER_REQUEST)
+        repeat(maxOf(eventBatches.size, skipBatches.size, 1)) { i ->
             api.postStats(
                 peer.url,
                 peer.token,
                 peer.pin,
                 IncomingStatsDto(
                     deviceId = deviceId,
-                    events = batch.map { IncomingEventDto(it.trackKey, it.playedAt) },
+                    events = eventBatches.getOrNull(i).orEmpty().map { IncomingEventDto(it.trackKey, it.playedAt) },
+                    skips = skipBatches.getOrNull(i).orEmpty().map { IncomingSkipDto(it.trackKey, it.skippedAt) },
                     favorites = if (i > 0) emptyList() else favorites.map {
                         FavoriteUpdateDto(it.trackKey, if (it.favorite) 1 else 0, if (it.disliked) 1 else 0, it.favoriteUpdatedAt ?: 0)
                     },
@@ -201,8 +205,12 @@ class SyncEngine(
         if (fullPush) settings.set(SettingEntity(LAST_STATS_FULL_PUSH_KEY, now.toString()))
     }
 
-    /** Applies the manifest's per-track favorite/play_state (LWW) and its play_events log (grow-only union). */
-    private suspend fun applyManifestStats(manifestTracks: List<ManifestTrack>, macEvents: List<PlayEventDto>) = db.withTransaction {
+    /** Applies the manifest's per-track favorite/play_state (LWW) and its play/skip logs (grow-only union). */
+    private suspend fun applyManifestStats(
+        manifestTracks: List<ManifestTrack>,
+        macEvents: List<PlayEventDto>,
+        macSkips: List<SkipEventDto>,
+    ) = db.withTransaction {
         for (t in manifestTracks) {
             if (t.favoriteUpdatedAt != null) {
                 db.trackDao().applyFavoriteIfNewer(t.trackKey, t.favorite, t.disliked, t.favoriteUpdatedAt)
@@ -214,6 +222,11 @@ class SyncEngine(
         if (macEvents.isNotEmpty()) {
             db.playEventDao().insertAll(
                 macEvents.map { PlayEventEntity(UUID.randomUUID().toString(), it.trackKey, it.playedAt, it.deviceId) }
+            )
+        }
+        if (macSkips.isNotEmpty()) {
+            db.skipEventDao().insertAll(
+                macSkips.map { SkipEventEntity(UUID.randomUUID().toString(), it.trackKey, it.skippedAt, it.deviceId) }
             )
         }
     }

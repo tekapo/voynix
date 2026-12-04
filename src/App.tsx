@@ -70,6 +70,10 @@ import {
   loadLastPlayback,
   migrateFromJson,
   recordPlayEvent,
+  recordSkipEvent,
+  EXCLUDE_SKIPPED_KEY,
+  SKIP_EXCLUDE_MIN_KEY,
+  SKIP_EXCLUDE_MORE_THAN_PLAYS_KEY,
   EXCLUDE_DISLIKED_KEY,
   reapplyPlaylistKind,
   saveLastPlayback,
@@ -84,7 +88,7 @@ import { buildOrder, cycleRepeat, effectiveShuffle, isPodcastQueue } from "./que
 import { PlayerEngineEvents, toEngineTrack } from "./player/engine";
 import { filterStrings, filterTracks } from "./search";
 import { moveItem } from "./playlistOrder";
-import { mostPlayed, recentlyAdded, recentlyPlayed } from "./smartLists";
+import { mostPlayed, recentlyAdded, recentlyPlayed, parseSkipMin, SKIP_MIN_DEFAULT, SkipRule } from "./smartLists";
 import { DEFAULT_SMART_RULES, evaluateSmartPlaylist } from "./smartPlaylist";
 import { nextSort, SortKey, SortState, sortNatural, sortTracks } from "./trackSort";
 import type { LastPlayback } from "./db";
@@ -151,6 +155,21 @@ function App() {
   // (and from what those lists contribute to sync). Default on.
   const [excludeDisliked, setExcludeDisliked, loadExcludeDisliked] = usePersistedSetting(
     EXCLUDE_DISLIKED_KEY, true, raw => raw !== "0", v => v ? "1" : "0");
+  // "Hide often-skipped songs from the auto lists" and its two thresholds.
+  const [excludeSkipped, setExcludeSkipped, loadExcludeSkipped] = usePersistedSetting(
+    EXCLUDE_SKIPPED_KEY, true, raw => raw !== "0", v => v ? "1" : "0");
+  const [skipMin, setSkipMin, loadSkipMin] = usePersistedSetting(
+    SKIP_EXCLUDE_MIN_KEY, SKIP_MIN_DEFAULT, parseSkipMin, String);
+  const [skipMoreThanPlays, setSkipMoreThanPlays, loadSkipMoreThanPlays] = usePersistedSetting(
+    SKIP_EXCLUDE_MORE_THAN_PLAYS_KEY, true, raw => raw !== "0", v => v ? "1" : "0");
+  const skipRule = useMemo<SkipRule>(
+    () => ({ enabled: excludeSkipped, min: skipMin, moreThanPlays: skipMoreThanPlays }),
+    [excludeSkipped, skipMin, skipMoreThanPlays]);
+  const changeSkipRule = (change: Partial<SkipRule>) => {
+    if (change.enabled !== undefined) setExcludeSkipped(change.enabled);
+    if (change.min !== undefined) setSkipMin(change.min);
+    if (change.moreThanPlays !== undefined) setSkipMoreThanPlays(change.moreThanPlays);
+  };
   const [podcastNoShuffle, setPodcastNoShuffle, loadPodcastNoShuffle] = usePersistedSetting(
     "podcast_no_shuffle", true, raw => raw !== "0", v => v ? "1" : "0");
   // Check GitHub for a newer release shortly after launch (useUpdater.ts).
@@ -189,6 +208,9 @@ function App() {
   const playCountedRef = useRef(false);
   // Actual seconds listened (sum of forward playback, ignoring seeks), reset per track.
   const listenedRef = useRef(emptyListenProgress());
+  // True once this load has been recorded as a skip, so repeating Next at the
+  // end of the queue (which leaves the track loaded) can't count it twice.
+  const skipCountedRef = useRef(false);
   // Last position persisted for a podcast's resume point — throttles the writes.
   const lastSavedPosRef = useRef(0);
   const [error, setError] = useState<string | null>(null);
@@ -327,6 +349,12 @@ function App() {
     initSyncFromDb,
     reloadSyncSettings,
   } = useSyncServer({ playlists, refreshPlaylists, setError });
+  // The synced auto lists depend on these settings. The snapshot push is
+  // debounced, so the setting's DB write has landed by the time it rebuilds.
+  useEffect(() => {
+    bumpSnapshot();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [excludeDisliked, skipRule]);
   const { remote, initRemoteFromDb } = useRemoteServer({ playlists, setError });
 
   // Lyrics panel — docked column on the right.
@@ -428,12 +456,15 @@ function App() {
       }).catch(() => {}),
       loadPodcastNoShuffle(),
       loadExcludeDisliked(),
+      loadExcludeSkipped(),
+      loadSkipMin(),
+      loadSkipMoreThanPlays(),
       loadAutoUpdateCheck(),
       loadPodcastSpeed(),
       loadIsLyricsOpen(),
     ]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadShowPathColumn, loadTrackColumnWidths, loadUiLanguage, loadUiTheme, loadPodcastNoShuffle, loadExcludeDisliked, loadAutoUpdateCheck, loadPodcastSpeed, loadIsLyricsOpen]);
+  }, [loadShowPathColumn, loadTrackColumnWidths, loadUiLanguage, loadUiTheme, loadPodcastNoShuffle, loadExcludeDisliked, loadExcludeSkipped, loadSkipMin, loadSkipMoreThanPlays, loadAutoUpdateCheck, loadPodcastSpeed, loadIsLyricsOpen]);
 
   // Load data on startup
   useEffect(() => {
@@ -705,11 +736,31 @@ function App() {
     });
   }
 
+  // The listener's own "next" (button, keyboard, media keys, Dock) — automatic
+  // advances call playAdjacent directly. Leaving a loaded track before its play
+  // counted is a skip; podcasts aren't counted.
+  const userNext = () => {
+    const track = currentTrack;
+    if (track && track.kind !== 'podcast' && loadedTrackIdRef.current === track.id
+      && !playCountedRef.current && !skipCountedRef.current) {
+      skipCountedRef.current = true;
+      ensureTrackKey(track)
+        .then(async key => {
+          if (!key) return;
+          await recordSkipEvent(key);
+          await refreshPlaylists();
+        })
+        .catch(e => console.error("Failed to record skip event:", e));
+    }
+    playAdjacent(1);
+  };
+
   useEffect(() => {
     let cancelled = false;
     clock.set(0);
     setDuration(0);
     playCountedRef.current = false;
+    skipCountedRef.current = false;
     listenedRef.current = emptyListenProgress();
     lastSavedPosRef.current = currentTrack?.resume_position ?? 0;
     async function loadAndPlay() {
@@ -848,7 +899,7 @@ function App() {
   const skipSeconds = 10;
   const syncNowPlayingPosition = useMediaSession(
     currentTrack, currentArtwork, isPlaying, effectiveSpeed(currentTrack?.kind, podcastSpeed),
-    { togglePlay, handleSeek, handleSkip, playAdjacent, skipSeconds },
+    { togglePlay, handleSeek, handleSkip, playAdjacent: dir => dir === 1 ? userNext() : playAdjacent(dir), skipSeconds },
   );
 
   // Flush the playback cursor when the app goes to the background or is closing.
@@ -864,7 +915,7 @@ function App() {
 
   useKeyboardShortcuts({
     togglePlay,
-    playNext: () => playAdjacent(1),
+    playNext: userNext,
     playPrevious: () => playAdjacent(-1),
     skip: handleSkip,
     isPodcast: currentTrack?.kind === 'podcast',
@@ -1009,7 +1060,7 @@ function App() {
   });
   dockActionsRef.current = {
     toggle: togglePlay,
-    next: () => playAdjacent(1),
+    next: userNext,
     previous: () => playAdjacent(-1),
     like: () => { if (currentTrack) handleToggleFavorite(currentTrack); },
     dislike: () => { if (currentTrack) handleToggleDislike(currentTrack); },
@@ -1134,14 +1185,14 @@ function App() {
     } else if (viewMode === 'favorites') {
       return sortNatural(allTracks.filter(t => t.favorite));
     } else if (viewMode === 'most_played') {
-      return mostPlayed(allTracks, excludeDisliked);
+      return mostPlayed(allTracks, { excludeDisliked, skipRule });
     } else if (viewMode === 'recently_added') {
-      return recentlyAdded(allTracks, excludeDisliked);
+      return recentlyAdded(allTracks, { excludeDisliked, skipRule });
     } else if (viewMode === 'recently_played') {
-      return recentlyPlayed(allTracks, excludeDisliked);
+      return recentlyPlayed(allTracks, { excludeDisliked, skipRule });
     }
     return [];
-  }, [viewMode, currentPlaylistId, viewFilter, playlists, allTracks, playlistMembership, excludeDisliked]);
+  }, [viewMode, currentPlaylistId, viewFilter, playlists, allTracks, playlistMembership, excludeDisliked, skipRule]);
 
   const displayTracks = useMemo(
     () => sortTracks(filterTracks(viewTracks, search), sortState),
@@ -1498,7 +1549,7 @@ function App() {
       currentTrack={currentTrack}
       isPlaying={isPlaying}
       togglePlay={togglePlay}
-      onNext={queue.length > 0 ? () => playAdjacent(1) : undefined}
+      onNext={queue.length > 0 ? userNext : undefined}
       onPrev={queue.length > 0 ? () => playAdjacent(-1) : undefined}
       onSkipBack={() => handleSkip(-skipSeconds)}
       onSkipForward={() => handleSkip(skipSeconds)}
@@ -1659,6 +1710,8 @@ function App() {
           onTogglePathColumn={handleTogglePathColumn}
           excludeDisliked={excludeDisliked}
           onToggleExcludeDisliked={setExcludeDisliked}
+          skipRule={skipRule}
+          onChangeSkipRule={changeSkipRule}
           podcastNoShuffle={podcastNoShuffle}
           onTogglePodcastNoShuffle={handleTogglePodcastNoShuffle}
           serverAutostart={serverAutostart}
@@ -1710,6 +1763,7 @@ function App() {
           onSave={handleSaveTrackTags}
           onShowInFinder={handleShowInFinder}
           genreSuggestions={genreSuggestions}
+          skipRule={skipRule}
         />
 
         <SelectionContextMenu
