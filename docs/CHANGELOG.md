@@ -10,6 +10,11 @@ android-native/app/build.gradle.kts in one go.
 **Rule**: when you bump the version, add one entry at the top of this file
 (`## <version> — <YYYY-MM-DD>` followed by 1–3 bullets), written in English, and commit it together with the bump.
 
+## 0.44.0 — 2026-12-04
+- Voynix now counts skips: pressing Next before a play counts (30s / half) records one, on Mac and Android, and skips sync both ways.
+- Most Played, Recently Added and Recently Played leave out often-skipped songs (thumbs-up songs stay). The minimum number of skips and the "more skips than plays" condition are settings.
+- Get Info (Mac) and the track rows (Android) show the skip count.
+
 ## 0.43.0 — 2026-11-14
 
 - Mac: the track's "Get Info…" dialog now has an editable Genre field (with suggestions from your library) that writes the file's tag and the library.

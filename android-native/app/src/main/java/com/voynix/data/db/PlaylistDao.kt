@@ -85,7 +85,8 @@ interface PlaylistDao {
         """
         SELECT t.*,
           (SELECT COUNT(*) FROM play_events pe WHERE pe.track_key = t.track_key) AS play_count,
-          (SELECT MAX(played_at) FROM play_events pe WHERE pe.track_key = t.track_key) AS last_played
+          (SELECT MAX(played_at) FROM play_events pe WHERE pe.track_key = t.track_key) AS last_played,
+          (SELECT COUNT(*) FROM skip_events se WHERE se.track_key = t.track_key) AS skip_count
         FROM tracks t
         JOIN playlist_tracks pt ON t.id = pt.track_id
         WHERE pt.playlist_id = :playlistId

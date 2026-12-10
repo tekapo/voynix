@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.voynix.data.db.PlayEventEntity
 import com.voynix.data.db.SettingEntity
+import com.voynix.data.db.SkipEventEntity
 import com.voynix.data.db.VoynixDatabase
 import com.voynix.logic.SyncPeer
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +66,16 @@ class SyncEnginePushStatsTest {
         db.playEventDao().insertAll(
             (0 until count).map { PlayEventEntity("e-$firstAt-$it", "key-$it", firstAt + it, "dev-1") },
         )
+    }
+
+    @Test
+    fun `skips are pushed alongside plays`() = runTest {
+        addEvents(1, firstAt = 1_000L)
+        db.skipEventDao().insert(SkipEventEntity("s1", "key-s", 2_000L, "dev-1"))
+        db.skipEventDao().insert(SkipEventEntity("s2", "key-other", 2_000L, "other-device"))
+        engine.pushStats(peer)
+        assertEquals(listOf(listOf("key-s")), posted.map { p -> p.skips.map { it.trackKey } })
+        assertEquals(listOf(1), posted.map { it.events.size })
     }
 
     @Test

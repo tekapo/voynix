@@ -250,4 +250,21 @@ export const MIGRATIONS: Array<(db: Database) => Promise<void>> = [
     async (db) => {
         await addColumn(db, "tracks", "disliked", "INTEGER NOT NULL DEFAULT 0");
     },
+
+    // 14: skip log, the twin of play_events — append-only, merged across
+    // devices as a set (the UNIQUE index makes INSERT OR IGNORE idempotent).
+    async (db) => {
+        await db.execute(`
+      CREATE TABLE IF NOT EXISTS skip_events (
+        id TEXT PRIMARY KEY,
+        track_key TEXT NOT NULL,
+        skipped_at INTEGER NOT NULL,
+        device_id TEXT NOT NULL
+      );
+    `);
+        await db.execute("CREATE INDEX IF NOT EXISTS idx_skip_events_key ON skip_events(track_key)");
+        await db.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_skip_events_dedup ON skip_events(device_id, skipped_at, track_key)"
+        );
+    },
 ];

@@ -293,3 +293,15 @@ describe("syncRoundTrip", () => {
         expect(sameStats(mac, phone)).toBe(true);
     });
 });
+
+describe("skip log", () => {
+    it("converges on the union of both devices' skips", () => {
+        const empty = { events: [], favorites: [], play_states: [] };
+        const mac = { id: "mac", ...empty, skips: [{ track_key: "k", skipped_at: 1, device_id: "mac" }] };
+        const phone = { id: "phone", ...empty, skips: [{ track_key: "k", skipped_at: 2, device_id: "phone" }] };
+        const once = syncRoundTrip(mac, phone);
+        const twice = syncRoundTrip(once.mac, once.phone);
+        expect(twice.mac.skips).toHaveLength(2);
+        expect(sameStats(twice.mac, twice.phone)).toBe(true);
+    });
+});

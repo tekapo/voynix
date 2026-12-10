@@ -55,6 +55,10 @@ describe("updateTrackTags (play_events re-keying)", () => {
             "INSERT INTO play_events (id, track_key, played_at, device_id) VALUES ($1, $2, $3, $4)",
             ["e2", "old-key", 2000, "dev-a"]
         );
+        await db.execute(
+            "INSERT INTO skip_events (id, track_key, skipped_at, device_id) VALUES ($1, $2, $3, $4)",
+            ["s1", "old-key", 3000, "dev-a"]
+        );
 
         await updateTrackTags(
             "t1",
@@ -79,6 +83,7 @@ describe("updateTrackTags (play_events re-keying)", () => {
         const newEvents: any[] = await db.select("SELECT * FROM play_events WHERE track_key = $1", ["new-key"]);
         expect(oldEvents).toHaveLength(0);
         expect(newEvents).toHaveLength(2);
+        expect(await db.select("SELECT * FROM skip_events WHERE track_key = $1", ["new-key"])).toHaveLength(1);
     });
 
     it("leaves play_events on the old key when another track row still shares it (duplicate file)", async () => {

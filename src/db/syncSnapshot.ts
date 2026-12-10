@@ -1,12 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { effectiveAlbum } from "../albumName";
 import { getDb } from "./core";
-import { getDeviceId, getExcludeDisliked, getLibrarySyncSources, getTranscodeOptions } from "./settings";
+import { getDeviceId, getExcludeDisliked, getLibrarySyncSources, getSkipRule, getTranscodeOptions } from "./settings";
 import { getAllAlbumCovers, getAllArtistCovers } from "./covers";
 import { createPlaylistKeyResolver } from "./playlistKeys";
 import { buildAlbumReps, ensureAlbumArts } from "../lib/ensureAlbumArts";
 import { libraryListTracks } from "../smartLists";
-import { PlayState, SyncPlayEvent, SyncSnapshot, TrackKind } from "../types";
+import { PlayState, SyncPlayEvent, SyncSkipEvent, SyncSnapshot, TrackKind } from "../types";
 
 // ---- Sync ----------------------------------------------------------------
 
@@ -50,9 +50,9 @@ export async function buildSyncSnapshot(): Promise<SyncSnapshot> {
     const librarySources = await getLibrarySyncSources();
     if (librarySources.length > 0) {
         const tracks = await resolver.allTracks();
-        const excludeDisliked = await getExcludeDisliked();
+        const filter = { excludeDisliked: await getExcludeDisliked(), skipRule: await getSkipRule() };
         for (const source of librarySources) {
-            for (const t of libraryListTracks(source, tracks, excludeDisliked)) {
+            for (const t of libraryListTracks(source, tracks, filter)) {
                 if (t.track_key) keySet.add(t.track_key);
             }
         }
@@ -150,8 +150,12 @@ export async function buildSyncSnapshot(): Promise<SyncSnapshot> {
         "SELECT track_key, played_at, device_id FROM play_events"
     );
 
+    const skip_events: SyncSkipEvent[] = await db.select(
+        "SELECT track_key, skipped_at, device_id FROM skip_events"
+    );
+
     const album_covers = await getAllAlbumCovers();
     const artist_covers = await getAllArtistCovers();
 
-    return { device_id: deviceId, generated_at: Date.now(), playlists, tracks, play_events, album_covers, artist_covers };
+    return { device_id: deviceId, generated_at: Date.now(), playlists, tracks, play_events, skip_events, album_covers, artist_covers };
 }

@@ -3,6 +3,8 @@ package com.voynix.logic
 import com.voynix.data.db.TrackEntity
 import com.voynix.data.db.TrackWithStats
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private fun track(
@@ -80,5 +82,43 @@ class SmartListsTest {
         assertEquals(true, parseExcludeDisliked(null))
         assertEquals(true, parseExcludeDisliked("1"))
         assertEquals(false, parseExcludeDisliked("0"))
+    }
+}
+
+class SkipExclusionTest {
+    private val rule = SkipRule(enabled = true, min = 3, moreThanPlays = true)
+
+    private fun skipped(id: String, skips: Int, plays: Int = 0, favorite: Boolean = false): TrackWithStats {
+        val base = track(id, playCount = plays, lastPlayed = 1, addedAt = 1)
+        return base.copy(track = base.track.copy(favorite = favorite), skipCount = skips)
+    }
+
+    @Test
+    fun `needs the minimum skips, and more skips than plays unless that is off`() {
+        assertFalse(isOftenSkipped(skipped("a", skips = 2), rule))
+        assertTrue(isOftenSkipped(skipped("a", skips = 3), rule))
+        assertFalse(isOftenSkipped(skipped("a", skips = 3, plays = 3), rule))
+        assertTrue(isOftenSkipped(skipped("a", skips = 3, plays = 3), rule.copy(moreThanPlays = false)))
+    }
+
+    @Test
+    fun `thumbs-up tracks and a disabled rule are never excluded`() {
+        assertFalse(isOftenSkipped(skipped("a", skips = 9, favorite = true), rule))
+        assertFalse(isOftenSkipped(skipped("a", skips = 9), rule.copy(enabled = false)))
+    }
+
+    @Test
+    fun `the three auto lists drop often-skipped tracks`() {
+        val tracks = listOf(skipped("keep", skips = 0, plays = 5), skipped("drop", skips = 4, plays = 1))
+        assertEquals(listOf("keep"), mostPlayed(tracks, skipRule = rule).map { it.track.id })
+        assertEquals(listOf("keep"), recentlyAdded(tracks, skipRule = rule).map { it.track.id })
+        assertEquals(listOf("keep"), recentlyPlayed(tracks, skipRule = rule).map { it.track.id })
+    }
+
+    @Test
+    fun `settings default to on with a minimum of 3`() {
+        assertEquals(SkipRule(true, 3, true), parseSkipRule(null, null, null))
+        assertEquals(SkipRule(false, 10, false), parseSkipRule("0", "10", "0"))
+        assertEquals(3, parseSkipRule(null, "11", null).min)
     }
 }

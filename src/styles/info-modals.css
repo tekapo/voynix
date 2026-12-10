@@ -473,6 +473,14 @@
   user-select: none;
 }
 
+.settings-subgroup {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.4rem;
+    margin: 0.4rem 0 0 1.6rem;
+}
+
 .settings-toggle input[type="checkbox"] {
   width: 16px;
   height: 16px;

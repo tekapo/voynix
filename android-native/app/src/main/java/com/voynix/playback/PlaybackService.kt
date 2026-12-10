@@ -35,6 +35,7 @@ import com.voynix.artwork.AlbumArtResolver
 import com.voynix.data.db.SettingEntity
 import com.voynix.data.db.TrackWithStats
 import com.voynix.data.db.VoynixDatabase
+import com.voynix.data.db.getSkipRule
 import com.voynix.logic.EXCLUDE_DISLIKED_KEY
 import com.voynix.logic.parseExcludeDisliked
 import com.voynix.logic.PlayState
@@ -279,7 +280,7 @@ class PlaybackService : MediaLibraryService() {
         playlistIdOfFolder(parentId)?.let { playlistId ->
             return db.playlistDao().observePlaylistTracks(playlistId).first()
         }
-        return browseTreeChildren(parentId, allTracksSorted(), page = 0, pageSize = Int.MAX_VALUE, excludeDisliked = excludeDisliked())
+        return browseTreeChildren(parentId, allTracksSorted(), page = 0, pageSize = Int.MAX_VALUE, excludeDisliked = excludeDisliked(), skipRule = db.settingsDao().getSkipRule())
     }
 
     /** A persisted queue resolved against the current library: tracks in queue order + the remapped order/cursor. */
@@ -685,7 +686,9 @@ class PlaybackService : MediaLibraryService() {
                         // with thousands of tracks must never cross the Binder in
                         // one transaction (see BrowseTree.kt). Also handles
                         // artist/album leaf folders (their tracks, not names).
-                        val children = browseTreeChildren(parentId, allTracksSorted(), page, pageSize, excludeDisliked())
+                        val children = browseTreeChildren(
+                            parentId, allTracksSorted(), page, pageSize, excludeDisliked(), db.settingsDao().getSkipRule(),
+                        )
                         children?.map { playableItem(parentId, it) } ?: emptyList()
                     }
                 }

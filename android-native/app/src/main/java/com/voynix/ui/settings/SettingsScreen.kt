@@ -55,6 +55,16 @@ import com.voynix.BuildConfig
 import com.voynix.R
 import com.voynix.data.db.SettingEntity
 import com.voynix.data.db.VoynixDatabase
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.unit.dp
+import com.voynix.data.db.observeSkipRule
+import com.voynix.logic.EXCLUDE_SKIPPED_KEY
+import com.voynix.logic.SKIP_EXCLUDE_MIN_KEY
+import com.voynix.logic.SKIP_EXCLUDE_MORE_THAN_PLAYS_KEY
+import com.voynix.logic.SKIP_MIN_MAX
+import com.voynix.logic.SkipRule
 import com.voynix.logic.EXCLUDE_DISLIKED_KEY
 import com.voynix.logic.parseExcludeDisliked
 import com.voynix.playback.PlayerController
@@ -81,6 +91,7 @@ fun SettingsScreen(
     val podcastNoShuffle by player.podcastNoShuffle.collectAsState()
     val excludeDisliked by remember { db.settingsDao().observe(EXCLUDE_DISLIKED_KEY).map(::parseExcludeDisliked) }
         .collectAsState(initial = true)
+    val skipRule by remember { db.settingsDao().observeSkipRule() }.collectAsState(initial = SkipRule())
 
     LaunchedEffect(Unit) {
         deviceId = db.settingsDao().get("device_id")
@@ -147,6 +158,9 @@ fun SettingsScreen(
                     },
                 ),
             )
+            SkipExclusionSettings(skipRule) { key, value ->
+                scope.launch { db.settingsDao().set(SettingEntity(key, value)) }
+            }
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_clear_album_art_cache)) },
                 supportingContent = { Text(stringResource(R.string.settings_clear_album_art_cache_detail)) },
@@ -202,6 +216,60 @@ private suspend fun clearAlbumArtCache(context: Context) = withContext(Dispatche
 
 /** System / English / 日本語 — reads and writes the per-app locale override
  *  (Settings > Apps > Voynix > Language, or here) via [LocaleManager]. */
+/** The "hide often-skipped songs" switch and its two thresholds, which are disabled while it's off. */
+@Composable
+private fun SkipExclusionSettings(rule: SkipRule, set: (key: String, value: String) -> Unit) {
+    var menuOpen by remember { mutableStateOf(false) }
+    fun flag(on: Boolean) = if (on) "1" else "0"
+
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.settings_exclude_skipped)) },
+        supportingContent = { Text(stringResource(R.string.settings_exclude_skipped_detail)) },
+        leadingContent = { Icon(Icons.Filled.SkipNext, contentDescription = null) },
+        trailingContent = { Switch(checked = rule.enabled, onCheckedChange = null) },
+        modifier = Modifier.toggleable(
+            value = rule.enabled,
+            role = Role.Switch,
+            onValueChange = { set(EXCLUDE_SKIPPED_KEY, flag(it)) },
+        ),
+    )
+    val subAlpha = if (rule.enabled) 1f else 0.38f
+    Box {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.settings_skip_min)) },
+            supportingContent = { Text(stringResource(R.string.settings_skip_min_value, rule.min)) },
+            modifier = Modifier
+                .padding(start = 40.dp)
+                .alpha(subAlpha)
+                .clickable(enabled = rule.enabled) { menuOpen = true },
+        )
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            (1..SKIP_MIN_MAX).forEach { n ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.settings_skip_min_value, n)) },
+                    onClick = {
+                        set(SKIP_EXCLUDE_MIN_KEY, n.toString())
+                        menuOpen = false
+                    },
+                )
+            }
+        }
+    }
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.settings_skip_more_than_plays)) },
+        trailingContent = { Switch(checked = rule.moreThanPlays, onCheckedChange = null, enabled = rule.enabled) },
+        modifier = Modifier
+            .padding(start = 40.dp)
+            .alpha(subAlpha)
+            .toggleable(
+                value = rule.moreThanPlays,
+                enabled = rule.enabled,
+                role = Role.Switch,
+                onValueChange = { set(SKIP_EXCLUDE_MORE_THAN_PLAYS_KEY, flag(it)) },
+            ),
+    )
+}
+
 @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 private fun LanguageSetting() {

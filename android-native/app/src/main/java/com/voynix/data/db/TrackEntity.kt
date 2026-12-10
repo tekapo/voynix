@@ -70,4 +70,6 @@ data class TrackWithStats(
     val playCount: Int,
     @ColumnInfo(name = "last_played")
     val lastPlayed: Long? = null,
+    @ColumnInfo(name = "skip_count")
+    val skipCount: Int = 0,
 )

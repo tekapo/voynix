@@ -3,7 +3,7 @@ import { batchExecute } from "./batch";
 import { applyAlbumCovers, applyArtistCovers } from "./covers";
 import { mergeLww } from "../lib/lww";
 import { ManifestTrack } from "../sync";
-import { IncomingStats, PlayState, SyncSnapshot } from "../types";
+import { IncomingStats, PlayState, SyncSkipEvent, SyncSnapshot } from "../types";
 
 export async function getLocalPlayEvents(deviceId: string) {
     const db = await getDb();
@@ -46,6 +46,19 @@ export async function insertPlayEventsBatch(rows: PlayEventRow[], onChunk?: (don
         perChunk: 200, // 200 * 4 = 800 params
         toParams: e => [crypto.randomUUID(), e.track_key, e.played_at, e.device_id],
         sql: tuples => `INSERT OR IGNORE INTO play_events (id, track_key, played_at, device_id) VALUES ${tuples}`,
+        onChunk,
+    });
+}
+
+/** Batched grow-only insert of skip events — the twin of insertPlayEventsBatch. */
+export async function insertSkipEventsBatch(rows: SyncSkipEvent[], onChunk?: (done: number, total: number) => void) {
+    const db = await getDb();
+    await batchExecute(db, {
+        rows,
+        cols: 4,
+        perChunk: 200, // 200 * 4 = 800 params
+        toParams: e => [crypto.randomUUID(), e.track_key, e.skipped_at, e.device_id],
+        sql: tuples => `INSERT OR IGNORE INTO skip_events (id, track_key, skipped_at, device_id) VALUES ${tuples}`,
         onChunk,
     });
 }
@@ -118,6 +131,7 @@ export async function applyManifestStats(
     onChunk?: (done: number, total: number) => void
 ) {
     const events = manifest.play_events.filter(e => e.device_id !== myDeviceId);
+    const skips = (manifest.skip_events ?? []).filter(e => e.device_id !== myDeviceId);
     const favorites = manifest.tracks
         .filter((t): t is ManifestTrack & { favorite_updated_at: number } => t.favorite_updated_at != null)
         .map(t => ({ track_key: t.track_key, favorite: t.favorite, disliked: t.disliked ?? 0, favorite_updated_at: t.favorite_updated_at }));
@@ -129,11 +143,13 @@ export async function applyManifestStats(
         }));
     const covers = manifest.album_covers ?? [];
     const artistCovers = manifest.artist_covers ?? [];
-    const total = events.length + favorites.length + playStates.length + covers.length + artistCovers.length;
+    const total = events.length + skips.length + favorites.length + playStates.length + covers.length + artistCovers.length;
     let base = 0;
 
     await insertPlayEventsBatch(events, subDone => onChunk?.(base + subDone, total));
     base += events.length;
+    await insertSkipEventsBatch(skips, subDone => onChunk?.(base + subDone, total));
+    base += skips.length;
     await applyFavoritesBatch(favorites, subDone => onChunk?.(base + subDone, total));
     base += favorites.length;
     await applyPlayStatesBatch(playStates, subDone => onChunk?.(base + subDone, total));
@@ -162,6 +178,7 @@ export async function applySyncInbox(items: IncomingStats[]): Promise<InboxApply
         try {
             // Per-item batches: one item's failure is still isolated and requeued whole.
             await insertPlayEventsBatch((item.events ?? []).map(ev => ({ ...ev, device_id: item.device_id })));
+            await insertSkipEventsBatch((item.skips ?? []).map(ev => ({ ...ev, device_id: item.device_id })));
             await applyFavoritesBatch(
                 (item.favorites ?? []).map(f => ({
                     track_key: f.track_key, favorite: f.favorite, disliked: f.disliked ?? 0, favorite_updated_at: f.updated_at,

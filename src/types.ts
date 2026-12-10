@@ -36,6 +36,8 @@ export interface Track {
   play_count?: number;
   /** Derived from play_events (not stored on the row); ms epoch of the most recent play, or undefined if never played. */
   last_played?: number | null;
+  /** Derived from skip_events (not stored on the row). */
+  skip_count?: number;
   /** ms epoch this row was first added to a playlist (migration 11+); null for pre-migration rows with no content_hash_cache entry to backfill from. */
   added_at?: number | null;
   /** Smart-playlist fields (migration 12+), read from the file's tags at scan time. Null when the tag has no such field (or hasn't been read yet — see extra_tags_read). */
@@ -134,6 +136,12 @@ export interface SyncPlayEvent {
   device_id: string;
 }
 
+export interface SyncSkipEvent {
+  track_key: string;
+  skipped_at: number;
+  device_id: string;
+}
+
 export interface SyncSnapshot {
   device_id: string;
   generated_at: number;
@@ -167,6 +175,8 @@ export interface SyncSnapshot {
     added_at?: number | null;
   }[];
   play_events: SyncPlayEvent[];
+  /** Absent from peers older than skip counting. */
+  skip_events?: SyncSkipEvent[];
   /** Per-album cover overrides (non-destructive; see db.ts's album_covers table). Absent from older peers. */
   album_covers?: { artist: string; album: string; image_data_uri: string | null; updated_at: number }[];
   /** Per-artist image overrides (non-destructive; see db.ts's artist_covers table). Absent from older peers. */
@@ -176,6 +186,7 @@ export interface SyncSnapshot {
 export interface IncomingStats {
   device_id: string;
   events?: { track_key: string; played_at: number }[];
+  skips?: { track_key: string; skipped_at: number }[];
   favorites?: { track_key: string; favorite: number; disliked?: number; updated_at: number }[];
   play_states?: { track_key: string; play_state: PlayState; resume_position: number; updated_at: number }[];
 }

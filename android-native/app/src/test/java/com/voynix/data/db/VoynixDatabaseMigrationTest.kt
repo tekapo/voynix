@@ -79,6 +79,18 @@ class VoynixDatabaseMigrationTest {
     }
 
     @Test
+    fun `migrating v5 to v6 adds an empty skip_events table`() {
+        helper.createDatabase(DB_NAME, 5).close()
+
+        val v6 = helper.runMigrationsAndValidate(DB_NAME, 6, true, VoynixDatabase.MIGRATION_5_6)
+        val cursor = v6.query("SELECT COUNT(*) FROM skip_events")
+        assertEquals(true, cursor.moveToFirst())
+        assertEquals(0, cursor.getInt(0))
+        cursor.close()
+        v6.close()
+    }
+
+    @Test
     fun `migrating v4 to v5 adds disliked defaulting to 0 without touching existing rows`() {
         val v4 = helper.createDatabase(DB_NAME, 4)
         v4.execSQL(

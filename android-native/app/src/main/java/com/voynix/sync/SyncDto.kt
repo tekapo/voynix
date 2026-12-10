@@ -56,6 +56,13 @@ data class PlayEventDto(
 )
 
 @Serializable
+data class SkipEventDto(
+    @SerialName("track_key") val trackKey: String,
+    @SerialName("skipped_at") val skippedAt: Long,
+    @SerialName("device_id") val deviceId: String,
+)
+
+@Serializable
 data class AlbumCoverDto(
     val artist: String,
     val album: String,
@@ -77,6 +84,7 @@ data class SyncSnapshotDto(
     val playlists: List<SnapshotPlaylistDto> = emptyList(),
     val tracks: List<SnapshotTrackDto> = emptyList(),
     @SerialName("play_events") val playEvents: List<PlayEventDto> = emptyList(),
+    @SerialName("skip_events") val skipEvents: List<SkipEventDto> = emptyList(),
     @SerialName("album_covers") val albumCovers: List<AlbumCoverDto> = emptyList(),
     @SerialName("artist_covers") val artistCovers: List<ArtistCoverDto> = emptyList(),
 )
@@ -85,6 +93,12 @@ data class SyncSnapshotDto(
 data class IncomingEventDto(
     @SerialName("track_key") val trackKey: String,
     @SerialName("played_at") val playedAt: Long,
+)
+
+@Serializable
+data class IncomingSkipDto(
+    @SerialName("track_key") val trackKey: String,
+    @SerialName("skipped_at") val skippedAt: Long,
 )
 
 @Serializable
@@ -107,6 +121,7 @@ data class PlayStateUpdateDto(
 data class IncomingStatsDto(
     @SerialName("device_id") val deviceId: String,
     val events: List<IncomingEventDto> = emptyList(),
+    val skips: List<IncomingSkipDto> = emptyList(),
     val favorites: List<FavoriteUpdateDto> = emptyList(),
     @SerialName("play_states") val playStates: List<PlayStateUpdateDto> = emptyList(),
 )

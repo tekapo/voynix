@@ -56,6 +56,7 @@ import {
     getLocalPlayStates,
     initDb,
     recordPlayEvent,
+    recordSkipEvent,
     setTrackRating,
     setTrackPlayState,
 } from "./db";
@@ -161,9 +162,25 @@ describe("stats round-trip over real SQLite (両端末同時再生の収束)", (
             events: await getLocalPlayEvents(phoneDeviceId),
             favorites: await getLocalFavorites(),
             play_states: await getLocalPlayStates(),
+            skips: await (await getDb()).select<{ track_key: string; skipped_at: number }[]>(
+                "SELECT track_key, skipped_at FROM skip_events WHERE device_id = $1", [phoneDeviceId]
+            ),
         }));
         await withDevice(mac, () => applySyncInbox([payload]));
     }
+
+    it("converges skip counts, and a re-sync adds nothing", async () => {
+        await withDevice(mac, () => recordSkipEvent("k1"));
+        await withDevice(phone, () => recordSkipEvent("k1"));
+
+        await syncRound();
+        await syncRound();
+
+        const macTracks = await withDevice(mac, () => getAllTracks());
+        const phoneTracks = await withDevice(phone, () => getAllTracks());
+        expect(macTracks[0].skip_count).toBe(2);
+        expect(phoneTracks[0].skip_count).toBe(2);
+    });
 
     it("converges play counts when both devices play the same track before syncing", async () => {
         await withDevice(mac, () => recordPlayEvent("k1"));

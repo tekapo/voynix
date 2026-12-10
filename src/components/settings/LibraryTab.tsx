@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { SKIP_MIN_MAX, SkipRule } from '../../smartLists';
 
 export interface LibraryTabProps {
     /** Scanning disables the backup buttons (an import re-scans any new folders). */
@@ -9,6 +10,9 @@ export interface LibraryTabProps {
     /** Play Podcast playlists in order even while shuffle is on. */
     excludeDisliked: boolean;
     onToggleExcludeDisliked: (next: boolean) => void;
+    /** "Hide often-skipped songs from the auto lists" and its thresholds. */
+    skipRule: SkipRule;
+    onChangeSkipRule: (change: Partial<SkipRule>) => void;
     podcastNoShuffle: boolean;
     onTogglePodcastNoShuffle: (next: boolean) => void;
     /** Bulk "Fetch Missing Artist Images" (Deezer) — see useArtworkActions.ts. */
@@ -28,6 +32,8 @@ export const LibraryTab: React.FC<LibraryTabProps> = ({
     onTogglePathColumn,
     excludeDisliked,
     onToggleExcludeDisliked,
+    skipRule,
+    onChangeSkipRule,
     podcastNoShuffle,
     onTogglePodcastNoShuffle,
     artistImageFetchProgress = null,
@@ -61,6 +67,39 @@ export const LibraryTab: React.FC<LibraryTabProps> = ({
                 </label>
                 <p className="settings-hint">
                     {t('settings.excludeDislikedHint')}
+                </p>
+                <label className="settings-toggle">
+                    <input
+                        type="checkbox"
+                        checked={skipRule.enabled}
+                        onChange={e => onChangeSkipRule({ enabled: e.target.checked })}
+                    />
+                    {t('settings.excludeSkipped')}
+                </label>
+                <div className="settings-subgroup">
+                    <select
+                        className="settings-folder-kind"
+                        aria-label={t('settings.skipMin')}
+                        disabled={!skipRule.enabled}
+                        value={skipRule.min}
+                        onChange={e => onChangeSkipRule({ min: Number(e.target.value) })}
+                    >
+                        {Array.from({ length: SKIP_MIN_MAX }, (_, i) => i + 1).map(n => (
+                            <option key={n} value={n}>{t('settings.skipMinOption', { count: n })}</option>
+                        ))}
+                    </select>
+                    <label className="settings-toggle">
+                        <input
+                            type="checkbox"
+                            disabled={!skipRule.enabled}
+                            checked={skipRule.moreThanPlays}
+                            onChange={e => onChangeSkipRule({ moreThanPlays: e.target.checked })}
+                        />
+                        {t('settings.skipMoreThanPlays')}
+                    </label>
+                </div>
+                <p className="settings-hint">
+                    {t('settings.excludeSkippedHint')}
                 </p>
             </div>
             <div className="settings-section">

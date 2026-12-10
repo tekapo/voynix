@@ -13,11 +13,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PlaylistEntity::class,
         PlaylistTrackEntity::class,
         PlayEventEntity::class,
+        SkipEventEntity::class,
         SettingEntity::class,
         AlbumCoverEntity::class,
         ArtistCoverEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class VoynixDatabase : RoomDatabase() {
@@ -25,6 +26,7 @@ abstract class VoynixDatabase : RoomDatabase() {
     abstract fun playlistDao(): PlaylistDao
     abstract fun settingsDao(): SettingsDao
     abstract fun playEventDao(): PlayEventDao
+    abstract fun skipEventDao(): SkipEventDao
     abstract fun albumCoverDao(): AlbumCoverDao
     abstract fun artistCoverDao(): ArtistCoverDao
 
@@ -65,6 +67,28 @@ abstract class VoynixDatabase : RoomDatabase() {
             }
         }
 
+        // Adds `skip_events`, mirroring migration 14 in db/migrations.ts.
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `skip_events` (
+                        `id` TEXT NOT NULL,
+                        `track_key` TEXT NOT NULL,
+                        `skipped_at` INTEGER NOT NULL,
+                        `device_id` TEXT NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_skip_events_track_key` ON `skip_events` (`track_key`)")
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_skip_events_device_id_skipped_at_track_key` " +
+                        "ON `skip_events` (`device_id`, `skipped_at`, `track_key`)"
+                )
+            }
+        }
+
         @Volatile
         private var instance: VoynixDatabase? = null
 
@@ -80,7 +104,7 @@ abstract class VoynixDatabase : RoomDatabase() {
                     // than silently wipe installed users' track metadata, local
                     // play history, and settings. Add a Migration(n, n+1) here —
                     // and a matching MigrationTest — whenever `version` above changes.
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .build().also { instance = it }
             }
     }

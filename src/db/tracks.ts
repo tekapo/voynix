@@ -10,7 +10,8 @@ import { HashCacheEntry, PlayState, Track, TrackKind } from "../types";
 export const TRACK_COLUMNS_WITH_STATS = `
   t.*,
   (SELECT COUNT(*) FROM play_events pe WHERE pe.track_key = t.track_key) AS play_count,
-  (SELECT MAX(played_at) FROM play_events pe WHERE pe.track_key = t.track_key) AS last_played
+  (SELECT MAX(played_at) FROM play_events pe WHERE pe.track_key = t.track_key) AS last_played,
+  (SELECT COUNT(*) FROM skip_events se WHERE se.track_key = t.track_key) AS skip_count
 `;
 
 export async function getAllTracks(): Promise<Track[]> {
@@ -142,6 +143,15 @@ export async function recordPlayEvent(trackKey: string) {
     const db = await getDb();
     await db.execute(
         "INSERT INTO play_events (id, track_key, played_at, device_id) VALUES ($1, $2, $3, $4)",
+        [crypto.randomUUID(), trackKey, Date.now(), await getDeviceId()]
+    );
+}
+
+/** Record a skip: the listener pressed "next" before the play counted (caller decides). */
+export async function recordSkipEvent(trackKey: string) {
+    const db = await getDb();
+    await db.execute(
+        "INSERT INTO skip_events (id, track_key, skipped_at, device_id) VALUES ($1, $2, $3, $4)",
         [crypto.randomUUID(), trackKey, Date.now(), await getDeviceId()]
     );
 }
@@ -306,6 +316,10 @@ export async function updateTrackTags(
         if ((dupes[0]?.n ?? 0) === 0) {
             await db.execute(
                 "UPDATE play_events SET track_key = $1 WHERE track_key = $2",
+                [newTrackKey, oldTrackKey]
+            );
+            await db.execute(
+                "UPDATE skip_events SET track_key = $1 WHERE track_key = $2",
                 [newTrackKey, oldTrackKey]
             );
         }

@@ -31,6 +31,12 @@ export interface PlayEvent {
     device_id: string;
 }
 
+export interface SkipEvent {
+    track_key: string;
+    skipped_at: number;
+    device_id: string;
+}
+
 export interface FavoriteRow {
     track_key: string;
     favorite: number; // 0 | 1
@@ -49,6 +55,8 @@ export interface DeviceStats {
     id: string;
     /** Every play event this device knows about: its own plus merged peers'. */
     events: PlayEvent[];
+    /** The skip log; absent on a peer older than skip counting. */
+    skips?: SkipEvent[];
     favorites: FavoriteRow[];
     play_states: PlayStateRow[];
 }
@@ -66,6 +74,21 @@ export function mergeEvents(into: PlayEvent[], incoming: PlayEvent[]): PlayEvent
     const out = into.slice();
     for (const e of incoming) {
         const k = eventKey(e);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        out.push(e);
+    }
+    return out;
+}
+
+const skipKey = (e: SkipEvent) => `${e.device_id}${US}${e.skipped_at}${US}${e.track_key}`;
+
+/** The skip log's twin of mergeEvents, mirroring idx_skip_events_dedup. */
+export function mergeSkips(into: SkipEvent[], incoming: SkipEvent[]): SkipEvent[] {
+    const seen = new Set(into.map(skipKey));
+    const out = into.slice();
+    for (const e of incoming) {
+        const k = skipKey(e);
         if (seen.has(k)) continue;
         seen.add(k);
         out.push(e);
@@ -135,6 +158,7 @@ export function syncRoundTrip(
 ): { mac: DeviceStats; phone: DeviceStats } {
     // Step 2: what the phone sends, captured before it applies the manifest.
     const pushEvents = phone.events.filter(e => e.device_id === phone.id);
+    const pushSkips = (phone.skips ?? []).filter(e => e.device_id === phone.id);
     const pushFavorites = phone.favorites;
     const pushPlayStates = phone.play_states;
 
@@ -145,6 +169,10 @@ export function syncRoundTrip(
             phone.events,
             mac.events.filter(e => e.device_id !== phone.id)
         ),
+        skips: mergeSkips(
+            phone.skips ?? [],
+            (mac.skips ?? []).filter(e => e.device_id !== phone.id)
+        ),
         favorites: mergeFavorites(phone.favorites, mac.favorites),
         play_states: mergePlayStates(phone.play_states, mac.play_states),
     };
@@ -153,6 +181,7 @@ export function syncRoundTrip(
     const macNext: DeviceStats = {
         id: mac.id,
         events: mergeEvents(mac.events, pushEvents),
+        skips: mergeSkips(mac.skips ?? [], pushSkips),
         favorites: mergeFavorites(mac.favorites, pushFavorites),
         play_states: mergePlayStates(mac.play_states, pushPlayStates),
     };
@@ -175,5 +204,6 @@ export function sameStats(a: DeviceStats, b: DeviceStats): boolean {
             .map(p => `${p.track_key}${US}${p.play_state}${US}${p.resume_position}${US}${p.play_state_updated_at}`)
             .sort()
             .join("|");
-    return evs(a) === evs(b) && favs(a) === favs(b) && plays(a) === plays(b);
+    const skips = (d: DeviceStats) => (d.skips ?? []).map(skipKey).sort().join("|");
+    return evs(a) === evs(b) && skips(a) === skips(b) && favs(a) === favs(b) && plays(a) === plays(b);
 }

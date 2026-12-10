@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke, listen, resetAppTestMocks } from "./test/renderApp";
 import { seedLibrary } from "./test/seedLibrary";
 import { FakeEngine, installFakeEngine } from "./test/fakeEngine";
-import { _resetInitForTests, getTrackPlayState, initDb, loadLastPlayback, saveLastPlayback } from "./db";
+import { _resetInitForTests, getAllTracks, getTrackPlayState, initDb, loadLastPlayback, saveLastPlayback } from "./db";
 
 import App from "./App";
 
@@ -754,5 +754,54 @@ describe("Dock menu rating", () => {
 
         dockHandler()({ payload: "dislike" });
         await waitFor(() => expect(lastRating()).toEqual({ hasTrack: true, liked: false, disliked: true }));
+    });
+});
+
+describe("skip counting", () => {
+    async function skipCount(id: string): Promise<number> {
+        const tracks = await getAllTracks();
+        return tracks.find(t => t.id === id)?.skip_count ?? 0;
+    }
+    async function startAurora() {
+        await seedLibrary();
+        render(<App />);
+        await screen.findByText("Aurora");
+        await playRow("Aurora");
+        await waitFor(() => expect(engine.loadCalls.length).toBeGreaterThan(0));
+    }
+    const nowPlaying = () => document.querySelector(".player-bar") as HTMLElement;
+    const waitForBorealis = () => waitFor(() => expect(within(nowPlaying()).getByText("Borealis")).toBeInTheDocument());
+    const settle = () => new Promise(r => setTimeout(r, 50));
+
+    it("records a skip when Next is pressed before the play counts", async () => {
+        await startAurora();
+        engine.fireTick(1, 180);
+        fireEvent.click(screen.getByRole("button", { name: "Next" }));
+        await waitFor(async () => expect(await skipCount("t-a-fav")).toBe(1));
+    });
+
+    it("counts the Dock menu's Next too", async () => {
+        await startAurora();
+        const call = listen.mock.calls.filter(c => c[0] === "dock-action").pop();
+        (call![1] as (e: { payload: string }) => void)({ payload: "next" });
+        await waitFor(async () => expect(await skipCount("t-a-fav")).toBe(1));
+    });
+
+    it("records nothing once the play has counted", async () => {
+        await startAurora();
+        for (let s = 1; s <= 31; s++) engine.fireTick(s, 180);
+        await waitFor(async () => expect((await getAllTracks()).find(t => t.id === "t-a-fav")?.play_count).toBe(1));
+        fireEvent.click(screen.getByRole("button", { name: "Next" }));
+        await waitForBorealis();
+        await settle();
+        expect(await skipCount("t-a-fav")).toBe(0);
+    });
+
+    it("records nothing when the track ends by itself", async () => {
+        await startAurora();
+        engine.fireEnded();
+        await waitForBorealis();
+        await settle();
+        expect(await skipCount("t-a-fav")).toBe(0);
     });
 });

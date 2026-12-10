@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.voynix.data.db.VoynixDatabase
 import com.voynix.logic.SyncPeer
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -250,6 +251,16 @@ class SyncEngineRunSyncTest {
         val rating = db.trackDao().getLocalFavorites().single { it.trackKey == "a" }
         assertTrue(rating.disliked)
         assertEquals(false, rating.favorite)
+    }
+
+    @Test
+    fun `skips from the Mac are counted once, even across repeated syncs`() = runTest {
+        manifest = manifest.copy(tracks = listOf(track("a")), skipEvents = listOf(SkipEventDto("a", 7L, "mac")))
+
+        engine.runSync(peer)
+        engine.runSync(peer)
+
+        assertEquals(1, db.trackDao().observeAllWithStats().first().single().skipCount)
     }
 
     @Test
