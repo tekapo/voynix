@@ -8,6 +8,7 @@ const artistArt = vi.hoisted(() => ({ invalidateArtistArt: vi.fn() }));
 const db = vi.hoisted(() => ({
   getAlbumCover: vi.fn(),
   getArtistCoverKeys: vi.fn(),
+  moveAlbumFavorite: vi.fn(),
   setAlbumCover: vi.fn(),
   setArtistCover: vi.fn(),
   updateTrackTags: vi.fn(),
@@ -197,6 +198,29 @@ describe("handleSaveAlbumTags", () => {
     expect(invoke).toHaveBeenCalledWith("clear_album_thumb_cache", { artist: "Artist", album: "Album" });
     expect(invoke).toHaveBeenCalledWith("clear_album_thumb_cache", { artist: "Artist", album: "Renamed" });
     expect(albumArt.invalidateAlbumArt).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves the favorite mark on a rename, keeping the old one while a file still carries it", async () => {
+    invoke.mockResolvedValue({ track_key: "new", content_hash: "h" });
+    const { result } = setup();
+    await act(() => result.current.handleSaveAlbumTags(two(), { artist: "Artist", album: "Renamed" } as never, vi.fn()));
+    expect(db.moveAlbumFavorite).toHaveBeenLastCalledWith("Album", "Renamed", false);
+
+    invoke.mockImplementation(async (_cmd: string, args: { path?: string }) => {
+      if (args.path?.endsWith("a.mp3")) throw new Error("locked");
+      return { track_key: "new", content_hash: "h" };
+    });
+    await expect(act(() =>
+      result.current.handleSaveAlbumTags(two(), { artist: "Artist", album: "Renamed" } as never, vi.fn()),
+    )).rejects.toThrow("1/2 files failed");
+    expect(db.moveAlbumFavorite).toHaveBeenLastCalledWith("Album", "Renamed", true);
+
+    db.moveAlbumFavorite.mockClear();
+    invoke.mockImplementation(async (cmd: string) => { if (cmd === "write_track_tags") throw new Error("locked"); });
+    await expect(act(() =>
+      result.current.handleSaveAlbumTags(two(), { artist: "Artist", album: "Renamed" } as never, vi.fn()),
+    )).rejects.toThrow("2/2 files failed");
+    expect(db.moveAlbumFavorite).not.toHaveBeenCalled();
   });
 
   it("keeps going past a failed file, then throws a summary naming it", async () => {

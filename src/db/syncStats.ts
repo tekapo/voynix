@@ -1,5 +1,6 @@
 import { getDb } from "./core";
 import { batchExecute } from "./batch";
+import { applyAlbumFavorites } from "./albumFavorites";
 import { applyAlbumCovers, applyArtistCovers } from "./covers";
 import { mergeLww } from "../lib/lww";
 import { ManifestTrack } from "../sync";
@@ -143,7 +144,8 @@ export async function applyManifestStats(
         }));
     const covers = manifest.album_covers ?? [];
     const artistCovers = manifest.artist_covers ?? [];
-    const total = events.length + skips.length + favorites.length + playStates.length + covers.length + artistCovers.length;
+    const albumFavorites = manifest.album_favorites ?? [];
+    const total = events.length + skips.length + favorites.length + playStates.length + covers.length + artistCovers.length + albumFavorites.length;
     let base = 0;
 
     await insertPlayEventsBatch(events, subDone => onChunk?.(base + subDone, total));
@@ -157,6 +159,8 @@ export async function applyManifestStats(
     if (covers.length) await applyAlbumCovers(covers, subDone => onChunk?.(base + subDone, total));
     base += covers.length;
     if (artistCovers.length) await applyArtistCovers(artistCovers, subDone => onChunk?.(base + subDone, total));
+    base += artistCovers.length;
+    await applyAlbumFavorites(albumFavorites, subDone => onChunk?.(base + subDone, total));
 }
 
 export interface InboxApplyResult {
@@ -184,6 +188,7 @@ export async function applySyncInbox(items: IncomingStats[]): Promise<InboxApply
                     track_key: f.track_key, favorite: f.favorite, disliked: f.disliked ?? 0, favorite_updated_at: f.updated_at,
                 }))
             );
+            await applyAlbumFavorites(item.album_favorites ?? []);
             const playStates = item.play_states ?? [];
             result.play_states_received += playStates.length;
             result.play_states_applied += await applyPlayStatesBatch(

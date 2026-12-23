@@ -17,8 +17,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SettingEntity::class,
         AlbumCoverEntity::class,
         ArtistCoverEntity::class,
+        AlbumFavoriteEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class VoynixDatabase : RoomDatabase() {
@@ -29,6 +30,7 @@ abstract class VoynixDatabase : RoomDatabase() {
     abstract fun skipEventDao(): SkipEventDao
     abstract fun albumCoverDao(): AlbumCoverDao
     abstract fun artistCoverDao(): ArtistCoverDao
+    abstract fun albumFavoriteDao(): AlbumFavoriteDao
 
     companion object {
         // Adds `artist_covers`, mirroring the `album_covers` table this same
@@ -89,6 +91,22 @@ abstract class VoynixDatabase : RoomDatabase() {
             }
         }
 
+        // Adds `album_favorites`, mirroring migration 15 in db/migrations.ts.
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `album_favorites` (
+                        `album` TEXT NOT NULL,
+                        `favorite` INTEGER NOT NULL,
+                        `updated_at` INTEGER NOT NULL,
+                        PRIMARY KEY(`album`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         @Volatile
         private var instance: VoynixDatabase? = null
 
@@ -104,7 +122,7 @@ abstract class VoynixDatabase : RoomDatabase() {
                     // than silently wipe installed users' track metadata, local
                     // play history, and settings. Add a Migration(n, n+1) here —
                     // and a matching MigrationTest — whenever `version` above changes.
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .build().also { instance = it }
             }
     }

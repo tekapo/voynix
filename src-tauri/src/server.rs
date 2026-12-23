@@ -137,6 +137,16 @@ pub struct ArtistCover {
     pub updated_at: i64,
 }
 
+/// A favorite album (see db/albumFavorites.ts), keyed by the album name both
+/// devices list it under. Travels both ways in the same shape; `favorite: 0` is a
+/// removal, LWW-merged by `updated_at`.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct AlbumFavorite {
+    pub album: String,
+    pub favorite: i64,
+    pub updated_at: i64,
+}
+
 /// The desired state for a paired device. `file_path` is stripped before sending.
 #[derive(Clone, Serialize, Deserialize, Default)]
 pub struct SyncSnapshot {
@@ -154,6 +164,9 @@ pub struct SyncSnapshot {
     /// Absent from older peers.
     #[serde(default)]
     pub artist_covers: Vec<ArtistCover>,
+    /// Absent from older peers.
+    #[serde(default)]
+    pub album_favorites: Vec<AlbumFavorite>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -198,6 +211,8 @@ pub struct IncomingStats {
     pub favorites: Vec<FavoriteUpdate>,
     #[serde(default)]
     pub play_states: Vec<PlayStateUpdate>,
+    #[serde(default)]
+    pub album_favorites: Vec<AlbumFavorite>,
 }
 
 impl IncomingStats {
@@ -208,6 +223,7 @@ impl IncomingStats {
     fn fields_within_limits(&self) -> bool {
         self.events.iter().all(|e| e.track_key.len() <= MAX_TRACK_KEY_LEN)
             && self.skips.iter().all(|e| e.track_key.len() <= MAX_TRACK_KEY_LEN)
+            && self.album_favorites.iter().all(|a| a.album.len() <= MAX_ALBUM_NAME_LEN)
             && self.favorites.iter().all(|f| f.track_key.len() <= MAX_TRACK_KEY_LEN)
             && self
                 .play_states
@@ -217,7 +233,12 @@ impl IncomingStats {
 
     /// Counts an empty push as 1, so a stream of them can't grow the inbox past its cap.
     fn entry_count(&self) -> usize {
-        (self.events.len() + self.skips.len() + self.favorites.len() + self.play_states.len()).max(1)
+        (self.events.len()
+            + self.skips.len()
+            + self.favorites.len()
+            + self.play_states.len()
+            + self.album_favorites.len())
+        .max(1)
     }
 }
 
@@ -718,6 +739,9 @@ const MAX_PEERS: usize = 32;
 const MAX_DEVICE_ID_LEN: usize = 128;
 const MAX_TRACK_KEY_LEN: usize = 128;
 const MAX_PLAY_STATE_LEN: usize = 32;
+/// In bytes. Free-form text, unlike the keys above, and one oversized entry gets the
+/// whole push rejected — so the Android client leaves longer names out (SyncEngine.kt).
+const MAX_ALBUM_NAME_LEN: usize = 1024;
 /// How long an in-flight response (e.g. a file download) may finish after the server is stopped.
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
 
@@ -838,6 +862,7 @@ fn sanitize_snapshot(snap: &SyncSnapshot) -> SyncSnapshot {
         skip_events: snap.skip_events.clone(),
         album_covers: snap.album_covers.clone(),
         artist_covers: snap.artist_covers.clone(),
+        album_favorites: snap.album_favorites.clone(),
     }
 }
 
@@ -923,7 +948,7 @@ async fn post_stats(State(state): State<Shared>, Json(payload): Json<IncomingSta
         return (StatusCode::BAD_REQUEST, "device_id too long").into_response();
     }
     if !payload.fields_within_limits() {
-        return (StatusCode::BAD_REQUEST, "track_key or play_state too long").into_response();
+        return (StatusCode::BAD_REQUEST, "track_key, play_state or album too long").into_response();
     }
     let mut s = state.lock().unwrap();
     // The phone keeps its un-acked events and resends them on a later sync, so
@@ -1066,6 +1091,7 @@ mod tests {
             skip_events: vec![],
             album_covers: vec![],
             artist_covers: vec![],
+            album_favorites: vec![AlbumFavorite { album: "Blue".into(), favorite: 1, updated_at: 7 }],
         }
     }
 
@@ -1075,6 +1101,7 @@ mod tests {
         assert_eq!(clean.tracks[0].file_path, "");
         assert_eq!(clean.tracks[0].track_key, "k1");
         assert_eq!(clean.playlists[0].track_keys, vec!["k1".to_string()]);
+        assert_eq!(clean.album_favorites[0].album, "Blue");
     }
 
     #[test]
@@ -1086,6 +1113,7 @@ mod tests {
             skips: vec![],
             favorites: vec![],
             play_states: vec![],
+            album_favorites: vec![],
         };
         srv.inbox.push(item("newer"));
         srv.requeue_inbox(vec![item("failed")]);
@@ -1105,6 +1133,7 @@ mod tests {
             skips: vec![],
             favorites: vec![],
             play_states: vec![],
+            album_favorites: vec![],
         });
         assert_eq!(srv.take_inbox().len(), 1);
         assert_eq!(srv.take_inbox().len(), 0);
@@ -1148,11 +1177,27 @@ mod tests {
         assert!(stats.play_states.is_empty());
         // ...and predates skip counting.
         assert!(stats.skips.is_empty());
+        // ...and favorite albums.
+        assert!(stats.album_favorites.is_empty());
         let snapshot: SyncSnapshot = serde_json::from_str(
             r#"{"device_id":"mac","generated_at":1,"playlists":[],"tracks":[],"play_events":[]}"#,
         )
         .unwrap();
         assert!(snapshot.skip_events.is_empty());
+        assert!(snapshot.album_favorites.is_empty());
+    }
+
+    #[test]
+    fn album_favorites_count_against_the_inbox_cap_and_name_limit() {
+        let mut stats: IncomingStats = serde_json::from_str(
+            r#"{"device_id":"phone-1","album_favorites":[{"album":"A","favorite":1,"updated_at":1},{"album":"B","favorite":0,"updated_at":2}]}"#,
+        )
+        .unwrap();
+        assert_eq!(stats.entry_count(), 2);
+        stats.album_favorites[0].album = "a".repeat(MAX_ALBUM_NAME_LEN);
+        assert!(stats.fields_within_limits());
+        stats.album_favorites[0].album.push('a');
+        assert!(!stats.fields_within_limits());
     }
 
     #[test]
@@ -1312,6 +1357,7 @@ mod tests {
             skips: vec![],
             favorites: vec![],
             play_states: vec![],
+            album_favorites: vec![],
         });
         let app = build_router(state.clone());
         let body = r#"{"device_id":"phone-1","events":[{"track_key":"k1","played_at":9}]}"#;
@@ -1369,7 +1415,7 @@ mod tests {
 
     #[test]
     fn an_empty_push_still_counts_toward_the_inbox_cap() {
-        let empty = IncomingStats { device_id: "p".into(), events: vec![], skips: vec![], favorites: vec![], play_states: vec![] };
+        let empty = IncomingStats { device_id: "p".into(), events: vec![], skips: vec![], favorites: vec![], play_states: vec![], album_favorites: vec![] };
         assert_eq!(empty.entry_count(), 1);
     }
 
@@ -1594,6 +1640,7 @@ mod tests {
                     resume_position: 61.5,
                     updated_at: 100,
                 }],
+                album_favorites: vec![AlbumFavorite { album: "Blue".into(), favorite: 1, updated_at: 101 }],
             })
             .send()
             .await
@@ -1635,6 +1682,7 @@ mod tests {
                 skips: vec![],
                 favorites: vec![],
                 play_states: vec![],
+                album_favorites: vec![],
             });
         }
         stop(shared.clone()).await.unwrap();

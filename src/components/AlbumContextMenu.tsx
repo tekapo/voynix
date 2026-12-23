@@ -25,6 +25,8 @@ interface AlbumContextMenuProps {
     onSetAlbumCover: (track: Track) => void;
     onResetAlbumCover: (track: Track) => void;
     onGetInfo?: (track: Track) => void;
+    favorite?: boolean;
+    onToggleFavorite?: (album: string) => void;
     onClose: () => void;
 }
 
@@ -42,6 +44,8 @@ export const AlbumContextMenu: React.FC<AlbumContextMenuProps> = ({
     onSetAlbumCover,
     onResetAlbumCover,
     onGetInfo,
+    favorite = false,
+    onToggleFavorite,
     onClose
 }) => {
     const { t } = useTranslation();
@@ -71,6 +75,14 @@ export const AlbumContextMenu: React.FC<AlbumContextMenuProps> = ({
                     onClose();
                 }}>
                     {t('contextMenu.addToQueue')}
+                </div>
+            )}
+            {onToggleFavorite && album && (
+                <div role="menuitem" tabIndex={-1} className="context-menu-item" onClick={() => {
+                    onToggleFavorite(album);
+                    onClose();
+                }}>
+                    {favorite ? t('albumFavorite.remove') : t('albumFavorite.add')}
                 </div>
             )}
             <MenuDivider />

@@ -646,6 +646,7 @@ class PlaybackService : MediaLibraryService() {
                         browsableFolder(ARTISTS_ID, getString(R.string.auto_artists)),
                         browsableFolder(ALBUMS_ID, getString(R.string.auto_albums)),
                         browsableFolder(FAVORITES_ID, getString(R.string.auto_favorites)),
+                        browsableFolder(FAVORITE_ALBUMS_ID, getString(R.string.auto_favorite_albums)),
                         browsableFolder(MOST_PLAYED_ID, getString(R.string.auto_most_played)),
                         browsableFolder(RECENTLY_ADDED_ID, getString(R.string.auto_recently_added)),
                         browsableFolder(RECENTLY_PLAYED_ID, getString(R.string.auto_recently_played)),
@@ -655,6 +656,11 @@ class PlaybackService : MediaLibraryService() {
                     )
                     parentId == ALBUMS_ID -> nameFolders(
                         albumNames(allTracksSorted()), emptyList(), page, pageSize, ::albumFolderId, ::albumIndexFolderId,
+                    )
+                    parentId == FAVORITE_ALBUMS_ID || favoriteAlbumIndexPathOfFolder(parentId) != null -> nameFolders(
+                        favoriteAlbumNames(allTracksSorted(), db.albumFavoriteDao().observeFavoriteAlbums().first()),
+                        favoriteAlbumIndexPathOfFolder(parentId) ?: emptyList(), page, pageSize,
+                        ::albumFolderId, ::favoriteAlbumIndexFolderId,
                     )
                     artistIndexPathOfFolder(parentId) != null -> nameFolders(
                         artistNames(allTracksSorted()), artistIndexPathOfFolder(parentId)!!, page, pageSize,

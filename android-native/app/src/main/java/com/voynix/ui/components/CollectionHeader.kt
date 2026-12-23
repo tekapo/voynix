@@ -17,6 +17,8 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.ShuffleOn
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -64,6 +66,9 @@ fun CollectionHeader(
     onToggleShuffle: () -> Unit,
     shuffleOn: Boolean,
     showShuffle: Boolean = true,
+    /** Album detail only (null elsewhere: no star button). A mark on the album, not its songs. */
+    favorite: Boolean? = null,
+    onFavoriteChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -126,6 +131,22 @@ fun CollectionHeader(
                         contentDescription = stringResource(
                             if (shuffleOn) R.string.collection_header_shuffle_on else R.string.collection_header_shuffle,
                         ),
+                        modifier = Modifier.padding(10.dp).size(20.dp),
+                    )
+                }
+            }
+            if (favorite != null) {
+                Surface(
+                    checked = favorite,
+                    onCheckedChange = onFavoriteChange,
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = if (favorite) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
+                ) {
+                    // The toggle's own on/off state is what TalkBack announces.
+                    Icon(
+                        if (favorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                        contentDescription = stringResource(R.string.album_favorite),
                         modifier = Modifier.padding(10.dp).size(20.dp),
                     )
                 }

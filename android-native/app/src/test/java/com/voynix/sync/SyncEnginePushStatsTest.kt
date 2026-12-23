@@ -2,6 +2,7 @@ package com.voynix.sync
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.voynix.data.db.AlbumFavoriteEntity
 import com.voynix.data.db.PlayEventEntity
 import com.voynix.data.db.SettingEntity
 import com.voynix.data.db.SkipEventEntity
@@ -76,6 +77,20 @@ class SyncEnginePushStatsTest {
         engine.pushStats(peer)
         assertEquals(listOf(listOf("key-s")), posted.map { p -> p.skips.map { it.trackKey } })
         assertEquals(listOf(1), posted.map { it.events.size })
+    }
+
+    @Test
+    fun `favorite albums are pushed, removals included, minus names the Mac would reject`() = runTest {
+        val longest = "あ".repeat(341) + "a" // 1024 bytes
+        db.albumFavoriteDao().set(AlbumFavoriteEntity("Blue", true, 1L))
+        db.albumFavoriteDao().set(AlbumFavoriteEntity("Red", false, 2L))
+        db.albumFavoriteDao().set(AlbumFavoriteEntity(longest, true, 3L))
+        db.albumFavoriteDao().set(AlbumFavoriteEntity(longest + "a", true, 4L))
+        engine.pushStats(peer)
+        assertEquals(
+            setOf(AlbumFavoriteDto("Blue", 1, 1L), AlbumFavoriteDto("Red", 0, 2L), AlbumFavoriteDto(longest, 1, 3L)),
+            posted.single().albumFavorites.toSet(),
+        )
     }
 
     @Test

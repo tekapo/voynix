@@ -126,16 +126,20 @@ fun VoynixNavGraph(
                 onSelectLibrary = { vm.selectLibrary(ViewMode.ALBUMS) },
                 onClick = { name -> navController.navigate(Route.AlbumDetail(name)) },
                 vm = vm,
+                showFavorites = true,
             )
         }
         composable<Route.AlbumDetail> { entry ->
             val route: Route.AlbumDetail = entry.toRoute()
+            val favoriteAlbums by vm.favoriteAlbums.collectAsState()
             TrackListScreen(
                 title = route.name,
                 vm = vm, player = player, playerUiState = playerUiState, albumArt = albumArt,
                 onBack = back,
                 onSelectLibrary = { vm.selectLibrary(ViewMode.ALBUMS); vm.selectFilter(route.name) },
                 sourceId = albumFolderId(route.name),
+                favorite = route.name in favoriteAlbums,
+                onFavoriteChange = { vm.setAlbumFavorite(route.name, it) },
                 collectionMeta = { tracks -> collectionMeta(tracks, metaTemplate) },
             )
         }

@@ -34,6 +34,10 @@
   "header": {
     "toggleSidebar": "サイドバーの切り替え",
     "layout": "表示形式",
+    "albumFilter": "アルバムの絞り込み",
+    "allAlbums": "すべて",
+    "favoriteAlbums": "お気に入りのアルバム",
+    "favoriteAlbumsShort": "お気に入り",
     "gridView": "グリッド表示",
     "listView": "リスト表示",
     "search": "検索",
@@ -331,6 +335,7 @@
     "reorderFailed": "並べ替えに失敗しました: {{error}}",
     "showInFinderFailed": "Finderでの表示に失敗しました: {{error}}",
     "setArtworkFailed": "アートワークの設定に失敗しました: {{error}}",
+    "albumFavoriteFailed": "アルバムのお気に入りを変更できませんでした: {{error}}",
     "addAlbumToPlaylistFailed": "アルバムのプレイリストへの追加に失敗しました",
     "setAlbumCoverFailed": "アルバムカバーの設定に失敗しました: {{error}}",
     "resetAlbumCoverFailed": "アルバムカバーのリセットに失敗しました: {{error}}",
@@ -522,6 +527,13 @@
     "shuffle": "シャッフル",
     "moreOptions": "その他のオプション",
     "moreOptionsFor": "{{name}}のその他のオプション"
+  },
+  "albumFavorite": {
+    "mark": "お気に入り",
+    "named": "{{name}}をお気に入りのアルバムにする",
+    "add": "お気に入りのアルバムに追加",
+    "remove": "お気に入りのアルバムから外す",
+    "none": "お気に入りのアルバムはありません。"
   },
   "collectionHero": {
     "playNamed": "{{name}}を再生",

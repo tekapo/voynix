@@ -2,6 +2,7 @@ package com.voynix.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.voynix.data.db.AlbumFavoriteEntity
 import com.voynix.data.db.PlaylistEntity
 import com.voynix.data.db.TrackEntity
 import com.voynix.data.db.TrackWithStats
@@ -68,6 +69,23 @@ class LibraryViewModel(private val db: VoynixDatabase) : ViewModel() {
     val albums: StateFlow<List<String>> = combine(allTracks, _search) { tracks, q ->
         filterStrings(tracks.map(::albumOf).distinct().sorted(), q)
     }.stateIn(viewModelScope, whileUsed, emptyList())
+
+    /** Favorite albums by name — a mark of their own, unrelated to the songs' thumbs. */
+    val favoriteAlbums: StateFlow<Set<String>> =
+        db.albumFavoriteDao().observeFavoriteAlbums().map { it.toSet() }.stateIn(viewModelScope, whileUsed, emptySet())
+
+    // The Albums list's "favorites only" chip. Lives here, not in the screen, so it
+    // outlasts navigating away; not persisted, so a restart shows every album.
+    private val _favoriteAlbumsOnly = MutableStateFlow(false)
+    val favoriteAlbumsOnly: StateFlow<Boolean> = _favoriteAlbumsOnly.asStateFlow()
+
+    fun setFavoriteAlbumsOnly(on: Boolean) {
+        _favoriteAlbumsOnly.value = on
+    }
+
+    fun setAlbumFavorite(album: String, favorite: Boolean) = viewModelScope.launch {
+        db.albumFavoriteDao().set(AlbumFavoriteEntity(album, favorite, System.currentTimeMillis()))
+    }
 
     // Ordered by playlist_tracks.position — see the comment on
     // PlaylistDao.observePlaylistTracks for why NATURAL_ORDER never applies here.

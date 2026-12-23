@@ -27,6 +27,10 @@
     <string name="name_list_back">Back</string>
     <string name="name_list_search">Search</string>
     <string name="name_list_no_results">No results</string>
+    <string name="album_filter_all">All</string>
+    <string name="album_filter_favorites">Favorites</string>
+    <string name="album_no_favorites">No favorite albums</string>
+    <string name="album_favorite">Favorite album</string>
 
     <!-- Track list -->
     <string name="track_list_back">Back</string>
@@ -190,6 +194,7 @@
     <string name="settings_skip_min_value">%1$d or more skips</string>
     <string name="settings_skip_more_than_plays">Only when skips outnumber plays</string>
     <string name="auto_favorites">Favorites</string>
+    <string name="auto_favorite_albums">Favorite Albums</string>
     <string name="auto_most_played">Most Played</string>
     <string name="auto_recently_added">Recently Added</string>
     <string name="auto_recently_played">Recently Played</string>

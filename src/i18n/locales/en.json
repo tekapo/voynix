@@ -34,6 +34,10 @@
   "header": {
     "toggleSidebar": "Toggle sidebar",
     "layout": "Layout",
+    "albumFilter": "Filter albums",
+    "allAlbums": "All",
+    "favoriteAlbums": "Favorite albums",
+    "favoriteAlbumsShort": "Favorites",
     "gridView": "Grid view",
     "listView": "List view",
     "search": "Search",
@@ -335,6 +339,7 @@
     "reorderFailed": "Failed to reorder: {{error}}",
     "showInFinderFailed": "Failed to show in finder: {{error}}",
     "setArtworkFailed": "Failed to set artwork: {{error}}",
+    "albumFavoriteFailed": "Failed to update the favorite album: {{error}}",
     "addAlbumToPlaylistFailed": "Failed to add album to playlist",
     "setAlbumCoverFailed": "Failed to set album cover: {{error}}",
     "resetAlbumCoverFailed": "Failed to reset album cover: {{error}}",
@@ -533,6 +538,13 @@
     "shuffle": "Shuffle",
     "moreOptions": "More options",
     "moreOptionsFor": "More options for {{name}}"
+  },
+  "albumFavorite": {
+    "mark": "Favorite",
+    "named": "Favorite album: {{name}}",
+    "add": "Add to Favorite Albums",
+    "remove": "Remove from Favorite Albums",
+    "none": "No favorite albums."
   },
   "collectionHero": {
     "playNamed": "Play {{name}}",

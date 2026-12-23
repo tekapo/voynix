@@ -10,6 +10,11 @@ android-native/app/build.gradle.kts in one go.
 **Rule**: when you bump the version, add one entry at the top of this file
 (`## <version> — <YYYY-MM-DD>` followed by 1–3 bullets), written in English, and commit it together with the bump.
 
+## 0.45.0 — 2026-12-23
+- Albums can now be marked as favorites with a star, on Mac and Android, separately from the songs' thumbs up/down. The mark follows an album rename on the Mac.
+- The Albums view has an All / Favorites switch, and Android Auto gets Library → Favorite Albums.
+- Favorite albums sync both ways (update both devices to 0.45.0).
+
 ## 0.44.0 — 2026-12-04
 - Voynix now counts skips: pressing Next before a play counts (30s / half) records one, on Mac and Android, and skips sync both ways.
 - Most Played, Recently Added and Recently Played leave out often-skipped songs (thumbs-up songs stay). The minimum number of skips and the "more skips than plays" condition are settings.

@@ -12,9 +12,11 @@ interface HeaderProps {
     onSearchChange: (value: string) => void;
     /** Artists/Albums grid<->list switch. Present only on those two views. */
     layoutToggle?: { value: LibraryLayout; onChange: (v: LibraryLayout) => void };
+    /** Albums only: all albums, or just the favorites. */
+    albumFilter?: { favoritesOnly: boolean; onChange: (favoritesOnly: boolean) => void };
 }
 
-export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, title, subtitle, search, onSearchChange, layoutToggle }) => {
+export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, title, subtitle, search, onSearchChange, layoutToggle, albumFilter }) => {
     const { t } = useTranslation();
     // On phone widths the search field crowds out the title, so it collapses to
     // a magnifier that expands the field on tap. Desktop CSS keeps it always-open
@@ -46,6 +48,28 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, title, subtitle
                 {subtitle && <div className="view-subtitle">{subtitle}</div>}
             </div>
             <div className="header-actions">
+                {albumFilter && (
+                    <div className="layout-toggle" role="group" aria-label={t('header.albumFilter')}>
+                        <button
+                            type="button"
+                            className={`layout-toggle-btn layout-toggle-text ${albumFilter.favoritesOnly ? '' : 'active'}`}
+                            aria-pressed={!albumFilter.favoritesOnly}
+                            onClick={() => albumFilter.onChange(false)}
+                        >
+                            {t('header.allAlbums')}
+                        </button>
+                        <button
+                            type="button"
+                            className={`layout-toggle-btn layout-toggle-text ${albumFilter.favoritesOnly ? 'active' : ''}`}
+                            aria-label={t('header.favoriteAlbums')}
+                            aria-pressed={albumFilter.favoritesOnly}
+                            onClick={() => albumFilter.onChange(true)}
+                        >
+                            <Icon name="star-filled" size={13} />
+                            <span className="layout-toggle-label">{t('header.favoriteAlbumsShort')}</span>
+                        </button>
+                    </div>
+                )}
                 {layoutToggle && (
                     <div className="layout-toggle" role="group" aria-label={t('header.layout')}>
                         <button

@@ -29,8 +29,8 @@ android {
         applicationId = "com.tekapo.voynix"
         minSdk = 26
         targetSdk = 36
-        versionCode = 200
-        versionName = "0.44.0"
+        versionCode = 201
+        versionName = "0.45.0"
     }
 
     signingConfigs {

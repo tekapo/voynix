@@ -3,6 +3,7 @@ import { effectiveAlbum } from "../albumName";
 import { getDb } from "./core";
 import { getDeviceId, getExcludeDisliked, getLibrarySyncSources, getSkipRule, getTranscodeOptions } from "./settings";
 import { getAllAlbumCovers, getAllArtistCovers } from "./covers";
+import { getAllAlbumFavorites } from "./albumFavorites";
 import { createPlaylistKeyResolver } from "./playlistKeys";
 import { buildAlbumReps, ensureAlbumArts } from "../lib/ensureAlbumArts";
 import { libraryListTracks } from "../smartLists";
@@ -156,6 +157,7 @@ export async function buildSyncSnapshot(): Promise<SyncSnapshot> {
 
     const album_covers = await getAllAlbumCovers();
     const artist_covers = await getAllArtistCovers();
+    const album_favorites = await getAllAlbumFavorites();
 
-    return { device_id: deviceId, generated_at: Date.now(), playlists, tracks, play_events, skip_events, album_covers, artist_covers };
+    return { device_id: deviceId, generated_at: Date.now(), playlists, tracks, play_events, skip_events, album_covers, artist_covers, album_favorites };
 }

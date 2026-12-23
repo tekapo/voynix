@@ -254,6 +254,17 @@ class SyncEngineRunSyncTest {
     }
 
     @Test
+    fun `favorite albums from the Mac apply, but never over a newer local change`() = runTest {
+        db.albumFavoriteDao().set(com.voynix.data.db.AlbumFavoriteEntity("Red", false, 100L))
+        manifest = manifest.copy(
+            tracks = listOf(track("a")),
+            albumFavorites = listOf(AlbumFavoriteDto("Blue", 1, 7L), AlbumFavoriteDto("Red", 1, 50L)),
+        )
+        engine.runSync(peer)
+        assertEquals(listOf("Blue"), db.albumFavoriteDao().observeFavoriteAlbums().first())
+    }
+
+    @Test
     fun `skips from the Mac are counted once, even across repeated syncs`() = runTest {
         manifest = manifest.copy(tracks = listOf(track("a")), skipEvents = listOf(SkipEventDto("a", 7L, "mac")))
 

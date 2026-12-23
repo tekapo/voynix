@@ -18,6 +18,7 @@ const val ALL_SONGS_ID = "all_songs"
 const val ARTISTS_ID = "artists"
 const val ALBUMS_ID = "albums"
 const val FAVORITES_ID = "favorites"
+const val FAVORITE_ALBUMS_ID = "favorite_albums"
 const val MOST_PLAYED_ID = "most_played"
 const val RECENTLY_ADDED_ID = "recently_added"
 const val RECENTLY_PLAYED_ID = "recently_played"
@@ -130,6 +131,12 @@ fun artistNames(allTracks: List<TrackWithStats>): List<String> =
 fun albumNames(allTracks: List<TrackWithStats>): List<String> =
     allTracks.map(::albumOf).distinct().sorted()
 
+/** [albumNames] narrowed to [favorites]; a marked album with no songs here is left out. */
+fun favoriteAlbumNames(allTracks: List<TrackWithStats>, favorites: Collection<String>): List<String> {
+    val marked = favorites.toSet()
+    return albumNames(allTracks).filter { it in marked }
+}
+
 // --- Hierarchical media ids ------------------------------------------------
 //
 // Android Auto's onAddMediaItems only reliably hands back the mediaId of the
@@ -240,6 +247,8 @@ const val BROWSE_LIST_LIMIT = 20
 
 private const val ARTIST_INDEX_PREFIX = "artists-index/"
 private const val ALBUM_INDEX_PREFIX = "albums-index/"
+// Its own prefix: an index path only means something against the list it was cut from.
+private const val FAVORITE_ALBUM_INDEX_PREFIX = "favorite-albums-index/"
 
 /** Size of one chunk when [size] names don't fit in one list: the smallest power of the limit that yields <= limit folders. */
 private fun rangeChunkSize(size: Int): Int {
@@ -277,6 +286,8 @@ fun artistIndexFolderId(path: List<Int>): String = indexFolderId(ARTIST_INDEX_PR
 fun artistIndexPathOfFolder(mediaId: String): List<Int>? = indexPathOfFolder(ARTIST_INDEX_PREFIX, mediaId)
 fun albumIndexFolderId(path: List<Int>): String = indexFolderId(ALBUM_INDEX_PREFIX, path)
 fun albumIndexPathOfFolder(mediaId: String): List<Int>? = indexPathOfFolder(ALBUM_INDEX_PREFIX, mediaId)
+fun favoriteAlbumIndexFolderId(path: List<Int>): String = indexFolderId(FAVORITE_ALBUM_INDEX_PREFIX, path)
+fun favoriteAlbumIndexPathOfFolder(mediaId: String): List<Int>? = indexPathOfFolder(FAVORITE_ALBUM_INDEX_PREFIX, mediaId)
 
 private const val KANA_ROWS = "あいうえお:かきくけこ:さしすせそ:たちつてと:なにぬねの:はひふへほ:まみむめも:やゆよ:らりるれろ:わをん"
 private const val SYMBOL_KEY = "#"

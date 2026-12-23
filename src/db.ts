@@ -3,6 +3,7 @@ export * from "./db/settings";
 export * from "./db/legacyImport";
 export * from "./db/tracks";
 export * from "./db/covers";
+export * from "./db/albumFavorites";
 export * from "./db/playlists";
 export * from "./db/syncSnapshot";
 export * from "./db/playlistKeys";

@@ -12,7 +12,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it } from "vitest";
 import { resetAppTestMocks } from "./test/renderApp";
 import { seedLibrary } from "./test/seedLibrary";
-import { _resetInitForTests, createPlaylist, createSmartPlaylist, initDb } from "./db";
+import { _resetInitForTests, createPlaylist, createSmartPlaylist, getAllTracks, getFavoriteAlbums, initDb, setAlbumFavorite } from "./db";
 import { DEFAULT_SMART_RULES } from "./smartPlaylist";
 
 import App from "./App";
@@ -329,6 +329,81 @@ describe("library list layout", () => {
         });
         // Selection (and its track list) isn't cleared by the search text.
         expect(within(columns).getByText("Aurora")).toBeInTheDocument();
+    });
+});
+
+describe("favorite albums", () => {
+    async function openAlbums() {
+        await seedLibrary();
+        render(<App />);
+        await screen.findByText("Aurora");
+        fireEvent.click(screen.getByText("Albums"));
+        await within(libraryGrid()).findByText("Album A");
+    }
+    const filter = (name: "All" | "Favorite albums") =>
+        within(screen.getByRole("group", { name: "Filter albums" })).getByRole("button", { name });
+
+    it("marks an album from its context menu, stars it, and filters the grid to it", async () => {
+        await openAlbums();
+        const before = (await getAllTracks()).map(t => t.favorite);
+        fireEvent.contextMenu(within(libraryGrid()).getByText("Album B"));
+        fireEvent.click(screen.getByText("Add to Favorite Albums"));
+
+        await within(libraryGrid()).findByRole("img", { name: "Favorite" });
+        fireEvent.click(filter("Favorite albums"));
+        expect(filter("Favorite albums")).toHaveAttribute("aria-pressed", "true");
+        expect(within(libraryGrid()).getByText("Album B")).toBeInTheDocument();
+        expect(within(libraryGrid()).queryByText("Album A")).not.toBeInTheDocument();
+        // The songs' own ratings are untouched.
+        expect((await getAllTracks()).map(t => t.favorite)).toEqual(before);
+
+        // Search narrows within the favorites (a name outside them finds nothing).
+        fireEvent.change(screen.getByPlaceholderText("Search title, artist, album"), { target: { value: "My Podcast" } });
+        expect(document.querySelector(".library-list-item")).not.toBeInTheDocument();
+    });
+
+    it("says so when nothing is marked, and All brings the albums back", async () => {
+        await openAlbums();
+        fireEvent.click(filter("Favorite albums"));
+        expect(screen.getByText("No favorite albums.")).toBeInTheDocument();
+        fireEvent.click(filter("All"));
+        expect(within(libraryGrid()).getByText("Album A")).toBeInTheDocument();
+    });
+
+    it("toggles from the album's hero, where the filter is hidden", async () => {
+        await openAlbums();
+        fireEvent.click(within(libraryGrid()).getByText("Album A"));
+        const star = await screen.findByRole("button", { name: "Favorite album: Album A" });
+        expect(screen.queryByRole("group", { name: "Filter albums" })).not.toBeInTheDocument();
+        expect(star).toHaveAttribute("aria-pressed", "false");
+        fireEvent.click(star);
+        await waitFor(() => expect(star).toHaveAttribute("aria-pressed", "true"));
+        expect([...await getFavoriteAlbums()]).toEqual(["Album A"]);
+        fireEvent.click(star);
+        await waitFor(() => expect(star).toHaveAttribute("aria-pressed", "false"));
+    });
+
+    it("list layout: un-marking the open album under the filter drops its row but keeps its tracks", async () => {
+        await setAlbumFavorite("Album A", true);
+        await openAlbums();
+        fireEvent.click(screen.getByRole("button", { name: "List view" }));
+        fireEvent.click(filter("Favorite albums"));
+        const left = () => document.querySelector(".library-columns-left") as HTMLElement;
+        const right = () => document.querySelector(".library-columns-right") as HTMLElement;
+        expect(within(left()).queryByText("Album B")).not.toBeInTheDocument();
+        fireEvent.click(within(left()).getByText("Album A"));
+        await within(right()).findByText("Aurora");
+
+        fireEvent.click(within(right()).getByRole("button", { name: "Favorite album: Album A" }));
+        await within(left()).findByText("No favorite albums.");
+        expect(within(right()).getByText("Aurora")).toBeInTheDocument();
+    });
+
+    it("offers no album filter on Artists", async () => {
+        await openAlbums();
+        fireEvent.click(screen.getByText("Artists"));
+        await within(libraryGrid()).findByText("Artist A");
+        expect(screen.queryByRole("group", { name: "Filter albums" })).not.toBeInTheDocument();
     });
 });
 
