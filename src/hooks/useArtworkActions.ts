@@ -3,13 +3,14 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { invalidateAlbumArt } from "../albumArt";
-import { effectiveAlbum } from "../albumName";
+import { albumOf, effectiveAlbum } from "../albumName";
 import { invalidateArtistArt } from "../artistArt";
 import type { AlbumTagFields } from "../components/AlbumInfoModal";
 import type { TrackTagFields } from "../components/TrackInfoModal";
 import {
   getAlbumCover,
   getArtistCoverKeys,
+  moveAlbumFavorite,
   setAlbumCover,
   setArtistCover,
   updateTrackTags,
@@ -170,6 +171,15 @@ export function useArtworkActions({ setError, refreshPlaylists, patchCurrentTrac
       await invoke("clear_album_thumb_cache", { artist: oldArtist, album: oldAlbum });
       await invoke("clear_album_thumb_cache", { artist: fields.artist, album: newAlbumKey });
       invalidateAlbumArt();
+    }
+    // The favorite mark follows a rename too, unless no file took the new name;
+    // files that failed still sit under the old one, so it keeps its mark then.
+    if (failures.length < tracks.length) {
+      await moveAlbumFavorite(
+        albumOf(tracks[0]),
+        albumOf({ album: fields.album, file_path: tracks[0].file_path }),
+        failures.length > 0,
+      );
     }
     await refreshPlaylists();
 

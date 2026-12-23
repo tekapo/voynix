@@ -27,6 +27,10 @@
     <string name="name_list_back">戻る</string>
     <string name="name_list_search">検索</string>
     <string name="name_list_no_results">見つかりません</string>
+    <string name="album_filter_all">すべて</string>
+    <string name="album_filter_favorites">お気に入り</string>
+    <string name="album_no_favorites">お気に入りのアルバムはありません</string>
+    <string name="album_favorite">お気に入りのアルバム</string>
 
     <!-- Track list -->
     <string name="track_list_back">戻る</string>
@@ -190,6 +194,7 @@
     <string name="settings_skip_min_value">スキップ %1$d回以上</string>
     <string name="settings_skip_more_than_plays">再生数より多いときだけ</string>
     <string name="auto_favorites">お気に入り</string>
+    <string name="auto_favorite_albums">お気に入りのアルバム</string>
     <string name="auto_most_played">よく再生する曲</string>
     <string name="auto_recently_added">最近追加した項目</string>
     <string name="auto_recently_played">最近再生した項目</string>

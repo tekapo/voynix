@@ -77,6 +77,14 @@ data class ArtistCoverDto(
     @SerialName("updated_at") val updatedAt: Long,
 )
 
+/** A favorite album; the same shape in the manifest and in the stats push. */
+@Serializable
+data class AlbumFavoriteDto(
+    val album: String,
+    val favorite: Int,
+    @SerialName("updated_at") val updatedAt: Long,
+)
+
 @Serializable
 data class SyncSnapshotDto(
     @SerialName("device_id") val deviceId: String,
@@ -87,6 +95,7 @@ data class SyncSnapshotDto(
     @SerialName("skip_events") val skipEvents: List<SkipEventDto> = emptyList(),
     @SerialName("album_covers") val albumCovers: List<AlbumCoverDto> = emptyList(),
     @SerialName("artist_covers") val artistCovers: List<ArtistCoverDto> = emptyList(),
+    @SerialName("album_favorites") val albumFavorites: List<AlbumFavoriteDto> = emptyList(),
 )
 
 @Serializable
@@ -124,6 +133,7 @@ data class IncomingStatsDto(
     val skips: List<IncomingSkipDto> = emptyList(),
     val favorites: List<FavoriteUpdateDto> = emptyList(),
     @SerialName("play_states") val playStates: List<PlayStateUpdateDto> = emptyList(),
+    @SerialName("album_favorites") val albumFavorites: List<AlbumFavoriteDto> = emptyList(),
 )
 
 // ---- wire <-> pure-logic mapping -------------------------------------------

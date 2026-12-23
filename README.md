@@ -17,12 +17,13 @@ Voynix is a local-first music player for Mac and Android.
 - **Playlists**: Regular and smart playlists (smart playlists are created on Mac and sync to Android as regular playlists)
 - **Collection header**: A playlist, artist or album opens with a header showing its cover, song count and total time, and Play and Shuffle buttons (an empty regular playlist offers an Add Songs button instead)
 - **Ratings**: Give any track a thumbs up (it joins the Favorites list) or a thumbs down. Thumbs-down songs are hidden from Most Played, Recently Added and Recently Played (turn this off in Settings → Library on Mac, or in Settings on Android)
+- **Favorite albums**: Mark an album as a favorite from its right-click menu or the star on its page (Mac), or the star on its page (Android), then switch the Albums view to Favorites to see only those. The mark belongs to the album and leaves its songs' ratings alone. Android Auto lists them under Library → Favorite Albums
 - **Skips**: Pressing Next before a play counts (30 seconds or half the track) records a skip; podcasts are not counted. Often-skipped songs are hidden from Most Played, Recently Added and Recently Played (by default, 3 or more skips and more skips than plays; thumbs-up songs are never hidden). Both thresholds and the on/off switch are in Settings. The count appears in Get Info on Mac and on the track rows on Android
 - **Editing track info**: Edit titles and tags per track, album, or artist
 - **Podcasts**: Playback speed, ±10-second skip, and optional exclusion from shuffle
 - **Lyrics**: View lyrics for the playing track on Mac and Android (looked up online from LRCLIB when you open the lyrics view)
 - **Themes (Mac)**: System, Light or Dark, chosen in Settings → General
-- **Sync to Android**: Mirrors the playlists and Library lists you mark for sync to Android devices on the same Wi-Fi network; play history, skips and ratings (thumbs up/down) sync both ways
+- **Sync to Android**: Mirrors the playlists and Library lists you mark for sync to Android devices on the same Wi-Fi network; play history, skips, ratings (thumbs up/down) and favorite albums sync both ways
 - **Android Auto**: Browse and play your library and playlists from the car head unit, including the play queue (up to 200 entries around the current song) with jump-to-track
 - **Now playing source (Android)**: Shows which playlist, artist, album or library list the queue is playing from, in the Now Playing screen, the mini player and Android Auto
 

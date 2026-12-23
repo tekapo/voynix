@@ -246,6 +246,19 @@
   color: var(--text-1);
 }
 
+.album-favorite-btn.is-favorite,
+.album-favorite-mark {
+  color: var(--accent-text);
+}
+
+.album-favorite-mark {
+  margin-right: 0.3rem;
+}
+
+.album-favorite-mark .icon {
+  vertical-align: -1px;
+}
+
 .album-section-tracks {
   list-style: none;
   margin: 0;

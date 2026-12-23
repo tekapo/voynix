@@ -5,6 +5,7 @@ import { albumOf } from '../albumName';
 import { artistOf } from '../names';
 import { Icon } from './Icon';
 import { ThumbPlaceholder } from './CoverArt';
+import { AlbumFavoriteButton } from './AlbumFavorite';
 import { AlbumThumb, ArtistThumb } from './LibraryView';
 import { collectionMeta } from './LibraryColumns';
 
@@ -21,6 +22,9 @@ interface CollectionHeroProps {
     showShuffle?: boolean;
     /** Given for a playlist whose songs are picked by hand: while it is empty, "Add Songs" takes the place of Play / Shuffle. */
     onAddTracks?: () => void;
+    /** Album hero only: the star button. `onToggleFavorite` gets the title, i.e. the album name. */
+    favorite?: boolean;
+    onToggleFavorite?: (album: string) => void;
 }
 
 /** Upper bound on tracks looked at while hunting for distinct covers. */
@@ -46,7 +50,7 @@ function pickCoverTracks(tracks: Track[], max: number): Track[] {
  * big title, counts and the Play / Shuffle buttons. It scrolls away with the
  * list (it sits inside .track-list-container, before the TrackList).
  */
-const CollectionHeroInner: React.FC<CollectionHeroProps> = ({ kind, title, tracks, onPlay, onShuffle, showShuffle = true, onAddTracks }) => {
+const CollectionHeroInner: React.FC<CollectionHeroProps> = ({ kind, title, tracks, onPlay, onShuffle, showShuffle = true, onAddTracks, favorite = false, onToggleFavorite }) => {
     const { t } = useTranslation();
     const empty = tracks.length === 0;
     const tiles = useMemo(() => pickCoverTracks(tracks, kind === 'album' ? 1 : 4), [tracks, kind]);
@@ -98,6 +102,9 @@ const CollectionHeroInner: React.FC<CollectionHeroProps> = ({ kind, title, track
                             </button>
                         )}
                     </>)}
+                    {onToggleFavorite && (
+                        <AlbumFavoriteButton album={title} favorite={favorite} onToggle={onToggleFavorite} className="collection-hero-favorite album-favorite-btn" />
+                    )}
                 </div>
             </div>
         </div>

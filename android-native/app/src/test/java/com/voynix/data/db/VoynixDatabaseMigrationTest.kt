@@ -91,6 +91,18 @@ class VoynixDatabaseMigrationTest {
     }
 
     @Test
+    fun `migrating v6 to v7 adds an empty album_favorites table`() {
+        helper.createDatabase(DB_NAME, 6).close()
+
+        val v7 = helper.runMigrationsAndValidate(DB_NAME, 7, true, VoynixDatabase.MIGRATION_6_7)
+        val cursor = v7.query("SELECT COUNT(*) FROM album_favorites")
+        assertEquals(true, cursor.moveToFirst())
+        assertEquals(0, cursor.getInt(0))
+        cursor.close()
+        v7.close()
+    }
+
+    @Test
     fun `migrating v4 to v5 adds disliked defaulting to 0 without touching existing rows`() {
         val v4 = helper.createDatabase(DB_NAME, 4)
         v4.execSQL(

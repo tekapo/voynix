@@ -31,6 +31,8 @@ const baseProps = {
     onShuffle: () => {},
     onArtistMore: () => {},
     onAlbumMore: () => {},
+    favoriteAlbums: new Set<string>(),
+    onToggleAlbumFavorite: () => {},
     onBack: () => {},
 };
 

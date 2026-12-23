@@ -44,6 +44,11 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: (...a: [string, unknown?]) => i
 
 import {
     _resetInitForTests,
+    applyAlbumFavorites,
+    getAllAlbumFavorites,
+    getFavoriteAlbums,
+    moveAlbumFavorite,
+    setAlbumFavorite,
     applyManifestStats,
     applySyncInbox,
     buildRemoteLibrary,
@@ -162,6 +167,7 @@ describe("stats round-trip over real SQLite (両端末同時再生の収束)", (
             events: await getLocalPlayEvents(phoneDeviceId),
             favorites: await getLocalFavorites(),
             play_states: await getLocalPlayStates(),
+            album_favorites: await getAllAlbumFavorites(),
             skips: await (await getDb()).select<{ track_key: string; skipped_at: number }[]>(
                 "SELECT track_key, skipped_at FROM skip_events WHERE device_id = $1", [phoneDeviceId]
             ),
@@ -180,6 +186,54 @@ describe("stats round-trip over real SQLite (両端末同時再生の収束)", (
         const phoneTracks = await withDevice(phone, () => getAllTracks());
         expect(macTracks[0].skip_count).toBe(2);
         expect(phoneTracks[0].skip_count).toBe(2);
+    });
+
+    it("syncs favorite albums both ways, removals included, without touching song ratings", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(1000);
+        await withDevice(mac, () => setAlbumFavorite("Blue", true));
+        await withDevice(phone, () => setAlbumFavorite("Red", true));
+        await syncRound();
+        for (const d of [mac, phone]) {
+            expect([...await withDevice(d, () => getFavoriteAlbums())].sort()).toEqual(["Blue", "Red"]);
+        }
+
+        vi.setSystemTime(2000);
+        await withDevice(phone, () => setAlbumFavorite("Blue", false));
+        await syncRound();
+        for (const d of [mac, phone]) {
+            expect([...await withDevice(d, () => getFavoriteAlbums())]).toEqual(["Red"]);
+        }
+        expect(await withDevice(mac, () => getLocalFavorites())).toEqual([]);
+    });
+
+    it("applies a peer's favorite album only when strictly newer", async () => {
+        await withDevice(mac, async () => {
+            await applyAlbumFavorites([{ album: "Blue", favorite: 1, updated_at: 1000 }]);
+            await applyAlbumFavorites([{ album: "Blue", favorite: 0, updated_at: 500 }]);
+            await applyAlbumFavorites([{ album: "Blue", favorite: 0, updated_at: 1000 }]);
+            expect([...await getFavoriteAlbums()]).toEqual(["Blue"]);
+            await applyAlbumFavorites([{ album: "Blue", favorite: 0, updated_at: 1001 }]);
+            expect([...await getFavoriteAlbums()]).toEqual([]);
+        });
+    });
+
+    it("moves a favorite on an album rename", async () => {
+        await withDevice(mac, async () => {
+            await setAlbumFavorite("Old", true);
+            await moveAlbumFavorite("Old", "New", false);
+            expect([...await getFavoriteAlbums()]).toEqual(["New"]);
+            // Some files kept the old name: both stay marked.
+            await moveAlbumFavorite("New", "Newer", true);
+            expect([...await getFavoriteAlbums()].sort()).toEqual(["New", "Newer"]);
+            // The target is already a favorite; merging leaves it so.
+            await moveAlbumFavorite("New", "Newer", false);
+            expect([...await getFavoriteAlbums()]).toEqual(["Newer"]);
+            // An unmarked album marks nothing, and the same name is a no-op.
+            await moveAlbumFavorite("Plain", "Other", false);
+            await moveAlbumFavorite("Newer", "Newer", false);
+            expect([...await getFavoriteAlbums()]).toEqual(["Newer"]);
+        });
     });
 
     it("converges play counts when both devices play the same track before syncing", async () => {

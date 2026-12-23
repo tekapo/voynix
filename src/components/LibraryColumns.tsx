@@ -8,6 +8,7 @@ import { artistOf, artistLabel, UNKNOWN_ARTIST } from '../names';
 import { Track } from '../types';
 import { Icon } from './Icon';
 import { RatingButtons } from './RatingButtons';
+import { AlbumFavoriteButton, AlbumFavoriteMark } from './AlbumFavorite';
 import { AlbumThumb, ArtistThumb } from './LibraryView';
 import { podcastBadge, podcastDurationText } from './trackFormat';
 
@@ -75,6 +76,11 @@ interface LibraryColumnsProps {
     onArtistMore: (e: React.MouseEvent, artist: string, track: Track | null) => void;
     /** Each album section's "..." (both views) — opens the album context menu. */
     onAlbumMore: (e: React.MouseEvent, album: string, track: Track | null) => void;
+    /** Favorite albums by name; the left pane marks them in the albums view. */
+    favoriteAlbums: ReadonlySet<string>;
+    onToggleAlbumFavorite: (album: string) => void;
+    /** Replaces "No albums found." when the list is empty. */
+    emptyText?: string;
     /** Back to the left pane on phone widths (single-pane layout). */
     onBack: () => void;
 }
@@ -93,7 +99,9 @@ const AlbumSection: React.FC<{
     onToggleFavorite: (track: Track) => void;
     onToggleDislike: (track: Track) => void;
     onAlbumMore: (e: React.MouseEvent, album: string, track: Track | null) => void;
-}> = ({ artist, album, tracks, showArtist, large, currentTrack, loadedTrackId, onTrackClick, onTrackActivate, onTrackContextMenu, onToggleFavorite, onToggleDislike, onAlbumMore }) => {
+    favorite: boolean;
+    onToggleAlbumFavorite: (album: string) => void;
+}> = ({ artist, album, tracks, showArtist, large, currentTrack, loadedTrackId, onTrackClick, onTrackActivate, onTrackContextMenu, onToggleFavorite, onToggleDislike, onAlbumMore, favorite, onToggleAlbumFavorite }) => {
     const { t } = useTranslation();
     // Only worth a per-row artist cell when this album's own tracks disagree
     // (e.g. a compilation) — otherwise it's redundant with the section header.
@@ -112,6 +120,7 @@ const AlbumSection: React.FC<{
                     {showArtist && <div className="album-section-artist">{artist === UNKNOWN_ARTIST ? t('common.unknownArtist') : artist}</div>}
                     <div className="album-section-count">{collectionMeta(tracks, t)}</div>
                 </div>
+                <AlbumFavoriteButton album={album} favorite={favorite} onToggle={onToggleAlbumFavorite} className="album-section-more album-favorite-btn" size={16} />
                 <button
                     className="album-section-more"
                     aria-label={t('libraryColumns.moreOptionsFor', { name: album })}
@@ -159,7 +168,7 @@ const AlbumSection: React.FC<{
 export const LibraryColumns: React.FC<LibraryColumnsProps> = ({
     viewMode, items, selected, onSelect, onItemContextMenu, artFor,
     tracks, currentTrack, loadedTrackId, onTrackClick, onTrackActivate, onTrackContextMenu, onToggleFavorite, onToggleDislike,
-    onPlay, onShuffle, onArtistMore, onAlbumMore, onBack,
+    onPlay, onShuffle, onArtistMore, onAlbumMore, favoriteAlbums, onToggleAlbumFavorite, emptyText, onBack,
 }) => {
     const { t } = useTranslation();
     const listRef = useRef<HTMLDivElement>(null);
@@ -201,7 +210,7 @@ export const LibraryColumns: React.FC<LibraryColumnsProps> = ({
                     : track
                         ? <AlbumThumb track={track} size={64} className="library-col-art" iconSize={18} />
                         : <span className="library-col-icon"><Icon name="disc" size={18} /></span>}
-                <span className="library-col-name">{viewMode === 'artists' && item === UNKNOWN_ARTIST ? t('common.unknownArtist') : item}</span>
+                <span className="library-col-name">{viewMode === 'albums' && favoriteAlbums.has(item) && <AlbumFavoriteMark />}{viewMode === 'artists' && item === UNKNOWN_ARTIST ? t('common.unknownArtist') : item}</span>
             </li>
         );
     };
@@ -220,7 +229,7 @@ export const LibraryColumns: React.FC<LibraryColumnsProps> = ({
                     <ul className="library-col-list">
                         {items.map(item => renderRow(item))}
                         {items.length === 0 && (
-                            <li className="empty-state">{viewMode === 'artists' ? t('libraryColumns.noArtistsFound') : t('libraryColumns.noAlbumsFound')}</li>
+                            <li className="empty-state">{emptyText ?? (viewMode === 'artists' ? t('libraryColumns.noArtistsFound') : t('libraryColumns.noAlbumsFound'))}</li>
                         )}
                     </ul>
                 )}
@@ -272,6 +281,8 @@ export const LibraryColumns: React.FC<LibraryColumnsProps> = ({
                                     onToggleFavorite={onToggleFavorite}
                                     onToggleDislike={onToggleDislike}
                                     onAlbumMore={onAlbumMore}
+                                    favorite={favoriteAlbums.has(g.album)}
+                                    onToggleAlbumFavorite={onToggleAlbumFavorite}
                                 />
                             ))}
                         </div>

@@ -181,6 +181,8 @@ export interface SyncSnapshot {
   album_covers?: { artist: string; album: string; image_data_uri: string | null; updated_at: number }[];
   /** Per-artist image overrides (non-destructive; see db.ts's artist_covers table). Absent from older peers. */
   artist_covers?: { artist: string; image_data_uri: string | null; updated_at: number }[];
+  /** Favorite albums, keyed by album name (see db/albumFavorites.ts). Absent from older peers. */
+  album_favorites?: { album: string; favorite: number; updated_at: number }[];
 }
 
 export interface IncomingStats {
@@ -189,6 +191,7 @@ export interface IncomingStats {
   skips?: { track_key: string; skipped_at: number }[];
   favorites?: { track_key: string; favorite: number; disliked?: number; updated_at: number }[];
   play_states?: { track_key: string; play_state: PlayState; resume_position: number; updated_at: number }[];
+  album_favorites?: { album: string; favorite: number; updated_at: number }[];
 }
 
 // SyncPeer / DiscoveredPeer aren't used by any Mac code any more; kept as the

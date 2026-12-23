@@ -69,6 +69,14 @@
   color: var(--text-1);
 }
 
+.layout-toggle-text {
+  gap: 0.3rem;
+  font: inherit;
+  font-size: 0.8rem;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
 .view-subtitle {
   margin-left: 1rem;
   font-size: var(--fs-md);

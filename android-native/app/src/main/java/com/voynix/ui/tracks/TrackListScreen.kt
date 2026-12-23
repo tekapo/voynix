@@ -97,6 +97,9 @@ fun TrackListScreen(
     // a queue started here is labelled with, and how this screen knows the
     // player is currently playing from it.
     sourceId: String? = null,
+    // Album detail only: the header's star button (null elsewhere).
+    favorite: Boolean? = null,
+    onFavoriteChange: (Boolean) -> Unit = {},
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
@@ -206,6 +209,8 @@ fun TrackListScreen(
                                     onToggleShuffle = { player.toggleShuffle() },
                                     shuffleOn = playerUiState.shuffle,
                                     showShuffle = showShuffle,
+                                    favorite = favorite,
+                                    onFavoriteChange = onFavoriteChange,
                                 )
                             }
                         }

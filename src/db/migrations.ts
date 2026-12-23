@@ -267,4 +267,16 @@ export const MIGRATIONS: Array<(db: Database) => Promise<void>> = [
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_skip_events_dedup ON skip_events(device_id, skipped_at, track_key)"
         );
     },
+
+    // 15: favorite albums, keyed by the exact name the Albums view shows (see
+    // albumFavorites.ts). `favorite = 0` rows are kept so a removal syncs.
+    async (db) => {
+        await db.execute(`
+      CREATE TABLE IF NOT EXISTS album_favorites (
+        album TEXT PRIMARY KEY,
+        favorite INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+    `);
+    },
 ];

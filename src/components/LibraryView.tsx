@@ -7,6 +7,7 @@ import { UNKNOWN_ARTIST } from '../names';
 import { useAlbumThumb } from '../albumArt';
 import { useArtistThumb } from '../artistArt';
 import { ThumbPlaceholder } from './CoverArt';
+import { AlbumFavoriteMark } from './AlbumFavorite';
 
 interface LibraryViewProps {
     viewMode: ViewMode;
@@ -21,6 +22,10 @@ interface LibraryViewProps {
     /** Right-click on a card, e.g. to set/reset its cover/image. Gets the
      *  same representative track artFor would resolve (null if none). */
     onItemContextMenu?: (e: React.MouseEvent, item: string, track: Track | null) => void;
+    /** Album view only: names to mark with a star. */
+    favorites?: ReadonlySet<string>;
+    /** Shown instead of a blank page when there are no items. */
+    emptyText?: string;
 }
 
 const THUMB_SIZE = 256;
@@ -52,8 +57,9 @@ export const ArtistThumb: React.FC<{ artist: string; className?: string; iconSiz
             : <ThumbPlaceholder name={artist} className={className} />;
     };
 
-export const LibraryView: React.FC<LibraryViewProps> = ({ viewMode, items, onItemClick, artFor, onItemContextMenu }) => {
+export const LibraryView: React.FC<LibraryViewProps> = ({ viewMode, items, onItemClick, artFor, onItemContextMenu, favorites, emptyText }) => {
     const { t } = useTranslation();
+    if (items.length === 0 && emptyText) return <div className="empty-state">{emptyText}</div>;
     return (
         <ul className="library-list-container">
             {items.map(item => {
@@ -70,7 +76,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ viewMode, items, onIte
                             : track
                                 ? <AlbumThumb track={track} />
                                 : <ThumbPlaceholder name={item} className="library-list-art" />}
-                        <span className="library-list-name">{viewMode === 'artists' && item === UNKNOWN_ARTIST ? t('common.unknownArtist') : item}</span>
+                        <span className="library-list-name">{favorites?.has(item) && <AlbumFavoriteMark />}{viewMode === 'artists' && item === UNKNOWN_ARTIST ? t('common.unknownArtist') : item}</span>
                     </li>
                 );
             })}

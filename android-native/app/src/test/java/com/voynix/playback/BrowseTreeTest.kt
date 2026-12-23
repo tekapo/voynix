@@ -261,6 +261,22 @@ class BrowseTreeTest {
         assertEquals(listOf("Alpha", "Unknown Album", "Zed"), albumNames(tracks))
     }
 
+    @Test
+    fun `favoriteAlbumNames keeps the album order and drops marks with no songs`() {
+        val tracks = listOf(track("1", album = "Zed"), track("2", album = "Alpha"), track("3", album = "Mid"))
+        assertEquals(listOf("Alpha", "Zed"), favoriteAlbumNames(tracks, listOf("Zed", "Gone", "Alpha")))
+    }
+
+    @Test
+    fun `favorite album index folders don't resolve as the full album list's`() {
+        val id = favoriteAlbumIndexFolderId(listOf(2, 0))
+        assertEquals(listOf(2, 0), favoriteAlbumIndexPathOfFolder(id))
+        assertNull(albumIndexPathOfFolder(id))
+        assertNull(albumNameOfFolder(id))
+        assertNull(favoriteAlbumIndexPathOfFolder(albumIndexFolderId(listOf(2, 0))))
+        assertNull(favoriteAlbumIndexPathOfFolder(FAVORITE_ALBUMS_ID))
+    }
+
     // --- content style extras -----------------------------------------------
 
     @Test

@@ -62,7 +62,9 @@ import {
   createSmartPlaylist,
   deletePlaylist as dbDeletePlaylist,
   getAllTracks,
+  getFavoriteAlbums,
   getPlaylists,
+  setAlbumFavorite,
   getScanFolders,
   getSetting,
   getTrackPlayState,
@@ -328,6 +330,10 @@ function App() {
   // "Get Info…" dialog (per-album, from AlbumContextMenu) — holds one
   // representative track; albumTracksFor() resolves the full track list.
   // "Find Album Cover…" picker (per-album, from AlbumContextMenu / track menu).
+  // Favorite albums by name, and the Albums view's "favorites only" switch
+  // (deliberately not persisted: a restart shows every album again).
+  const [favoriteAlbums, setFavoriteAlbums] = useState<ReadonlySet<string>>(new Set());
+  const [favoriteAlbumsOnly, setFavoriteAlbumsOnly] = useState(false);
   const [albumCoverPickerTrack, setAlbumCoverPickerTrack] = useState<Track | null>(null);
   const [albumInfoTrack, setAlbumInfoTrack] = useState<Track | null>(null);
 
@@ -570,7 +576,8 @@ function App() {
 
   async function refreshPlaylists() {
     try {
-      const [pl, tracks] = await Promise.all([getPlaylists(), getAllTracks()]);
+      const [pl, tracks, favAlbums] = await Promise.all([getPlaylists(), getAllTracks(), getFavoriteAlbums()]);
+      setFavoriteAlbums(favAlbums);
       setPlaylists(pl);
       setDbTracks(tracks);
     } catch (e) {
@@ -579,6 +586,23 @@ function App() {
   }
 
   // Removed automatic saving useEffect - DB handles persistence immediately.
+
+  // Stable for the memoised CollectionHero; the current value is read through refs.
+  const favoriteAlbumsRef = useRef(favoriteAlbums);
+  favoriteAlbumsRef.current = favoriteAlbums;
+  const bumpSnapshotRef = useRef(bumpSnapshot);
+  bumpSnapshotRef.current = bumpSnapshot;
+  const toggleAlbumFavorite = useCallback(async (album: string) => {
+    try {
+      await setAlbumFavorite(album, !favoriteAlbumsRef.current.has(album));
+      setFavoriteAlbums(await getFavoriteAlbums());
+      bumpSnapshotRef.current();
+    } catch (err) {
+      console.error("Failed to update favorite album:", err);
+      setError(t('errors.albumFavoriteFailed', { error: String(err) }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const deletePlaylist = async (id: string) => {
     try {
@@ -1259,10 +1283,14 @@ function App() {
     () => filterStrings(Array.from(new Set(allTracks.map(artistOf))).sort(), search),
     [allTracks, search],
   );
+  const albumNames = useMemo(() => Array.from(new Set(allTracks.map(albumOf))).sort(), [allTracks]);
   const albums = useMemo(
-    () => filterStrings(Array.from(new Set(allTracks.map(albumOf))).sort(), search),
-    [allTracks, search],
+    () => filterStrings(favoriteAlbumsOnly ? albumNames.filter(a => favoriteAlbums.has(a)) : albumNames, search),
+    [albumNames, favoriteAlbumsOnly, favoriteAlbums, search],
   );
+  const noFavoriteAlbumsText = favoriteAlbumsOnly && !albumNames.some(a => favoriteAlbums.has(a))
+    ? t('albumFavorite.none')
+    : undefined;
   // One representative track per album, used only to resolve a cover
   // thumbnail for the Albums grid (see LibraryView's artFor). First track
   // encountered wins; good enough since a cover is keyed by (artist, album)
@@ -1461,6 +1489,8 @@ function App() {
               items={albums}
               onItemClick={selectViewFilter}
               artFor={(a) => albumArtTracks.get(a) ?? null}
+              favorites={favoriteAlbums}
+              emptyText={noFavoriteAlbumsText}
               onItemContextMenu={handleAlbumContextMenu}
             />
           )}
@@ -1485,6 +1515,9 @@ function App() {
               onShuffle={(tracks) => playCollection(tracks, { shuffle: true })}
               onArtistMore={handleArtistContextMenu}
               onAlbumMore={handleAlbumContextMenu}
+              favoriteAlbums={favoriteAlbums}
+              onToggleAlbumFavorite={toggleAlbumFavorite}
+              emptyText={viewMode === 'albums' ? noFavoriteAlbumsText : undefined}
               onBack={() => setViewFilter(null)}
             />
           )}
@@ -1497,6 +1530,8 @@ function App() {
               onPlay={onHeroPlay}
               onShuffle={onHeroShuffle}
               showShuffle={heroShowShuffle}
+              favorite={heroKind === 'album' && !!viewFilter && favoriteAlbums.has(viewFilter)}
+              onToggleFavorite={heroKind === 'album' ? toggleAlbumFavorite : undefined}
               onAddTracks={heroKind === 'playlist' && currentPlaylist?.type !== 'smart' ? () => setAddTracksOpen(true) : undefined}
             />
           )}
@@ -1610,6 +1645,11 @@ function App() {
           subtitle={headerSubtitle}
           search={search}
           onSearchChange={setSearch}
+          albumFilter={
+            viewMode === 'albums' && (!viewFilter || isLibraryListView)
+              ? { favoritesOnly: favoriteAlbumsOnly, onChange: setFavoriteAlbumsOnly }
+              : undefined
+          }
           layoutToggle={
             (viewMode === 'artists' || viewMode === 'albums')
               ? { value: libraryLayout[viewMode], onChange: (v) => handleSetLibraryLayout(viewMode, v) }
@@ -1820,6 +1860,8 @@ function App() {
           onSetAlbumCover={handleSetAlbumCover}
           onResetAlbumCover={handleResetAlbumCover}
           onGetInfo={setAlbumInfoTrack}
+          favorite={!!albumContextMenu.album && favoriteAlbums.has(albumContextMenu.album)}
+          onToggleFavorite={toggleAlbumFavorite}
           onClose={closeAlbumMenu}
         />
 

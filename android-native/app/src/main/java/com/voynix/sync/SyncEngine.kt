@@ -119,6 +119,7 @@ class SyncEngine(
         applyManifestStats(manifestTracks, snapshot.playEvents, snapshot.skipEvents)
         applyAlbumCovers(snapshot.albumCovers)
         applyArtistCovers(snapshot.artistCovers)
+        applyAlbumFavorites(snapshot.albumFavorites)
 
         onProgress(SyncProgress("playlists", "Updating playlists"))
         val playlistErrors = reconcilePlaylists(manifestPlaylists)
@@ -178,6 +179,9 @@ class SyncEngine(
         val skips = db.skipEventDao().getLocalSkipEventsSince(deviceId, if (fullPush) 0L else lastPush)
         val favorites = db.trackDao().getLocalFavorites()
         val playStates = db.trackDao().getLocalPlayStates()
+        // The Mac rejects the whole push over one name past its limit, so leave those out.
+        val albumFavorites = db.albumFavoriteDao().getAll()
+            .filter { it.album.toByteArray().size <= MAX_ALBUM_NAME_BYTES }
         // Batched: the Mac rejects request bodies over its default limit (2 MB), which
         // a first push of a long play history would otherwise exceed forever.
         val eventBatches = events.chunked(EVENTS_PER_REQUEST)
@@ -196,6 +200,9 @@ class SyncEngine(
                     },
                     playStates = if (i > 0) emptyList() else playStates.map {
                         PlayStateUpdateDto(it.trackKey, it.playState, it.resumePosition, requireNotNull(it.playStateUpdatedAt))
+                    },
+                    albumFavorites = if (i > 0) emptyList() else albumFavorites.map {
+                        AlbumFavoriteDto(it.album, if (it.favorite) 1 else 0, it.updatedAt)
                     },
                 ),
             )
@@ -242,6 +249,13 @@ class SyncEngine(
     private suspend fun applyArtistCovers(covers: List<ArtistCoverDto>) = db.withTransaction {
         for (c in covers) {
             db.artistCoverDao().upsertIfNewer(c.artist, c.imageDataUri, c.updatedAt)
+        }
+    }
+
+    /** LWW merge of the manifest's favorite albums — mirrors db/albumFavorites.ts's applyAlbumFavorites. */
+    private suspend fun applyAlbumFavorites(rows: List<AlbumFavoriteDto>) = db.withTransaction {
+        for (r in rows) {
+            db.albumFavoriteDao().upsertIfNewer(r.album, r.favorite != 0, r.updatedAt)
         }
     }
 
@@ -321,6 +335,8 @@ class SyncEngine(
         const val LAST_STATS_PUSH_KEY = "last_stats_push_at"
         const val LAST_STATS_FULL_PUSH_KEY = "last_stats_full_push_at"
         const val FULL_PUSH_INTERVAL_MS = 24L * 60 * 60 * 1000
+        /** MAX_ALBUM_NAME_LEN in the Mac\'s server.rs. */
+        internal const val MAX_ALBUM_NAME_BYTES = 1024
         const val EVENTS_PER_REQUEST = 5000
         const val FREE_SPACE_CUSHION_BYTES = 50L * 1024 * 1024
     }
