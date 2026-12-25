@@ -10,6 +10,10 @@ android-native/app/build.gradle.kts in one go.
 **Rule**: when you bump the version, add one entry at the top of this file
 (`## <version> — <YYYY-MM-DD>` followed by 1–3 bullets), written in English, and commit it together with the bump.
 
+## 0.45.1 — 2026-12-25
+- Mac: the track menu's "Set Artwork" is now "Embed Image in Song File…", to make clear that it rewrites the music file, unlike "Set Album Cover…".
+- The manual explains how to change album covers and how the two differ.
+
 ## 0.45.0 — 2026-12-23
 - Albums can now be marked as favorites with a star, on Mac and Android, separately from the songs' thumbs up/down. The mark follows an album rename on the Mac.
 - The Albums view has an All / Favorites switch, and Android Auto gets Library → Favorite Albums.
