@@ -154,6 +154,56 @@ fn touch_miss(p: &Path) {
 
 // ---- album art -------------------------------------------------------------
 
+/// The cover cached for an album: the synced one, else this Mac's own.
+fn cached_art(dir: &Path, key: &str) -> Option<Vec<u8>> {
+    std::fs::read(dir.join(format!("{key}.sync.jpg")))
+        .or_else(|_| std::fs::read(dir.join(format!("{key}.jpg"))))
+        .ok()
+}
+
+fn reset_marker(dir: &Path, key: &str) -> PathBuf {
+    dir.join(format!("{key}.reset"))
+}
+
+/// Whether the user reset this album's cover: the online lookup would only
+/// bring back the image they got rid of.
+fn online_art_blocked(dir: &Path, key: &str) -> bool {
+    reset_marker(dir, key).is_file()
+}
+
+fn remove_if_present(path: &Path) -> Result<(), String> {
+    match std::fs::remove_file(path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+        _ => Ok(()),
+    }
+}
+
+/// Forget an album's cached cover and keep it from being looked up online again.
+/// The marker goes first, so a lookup still running can't bring the image back.
+fn reset_art(art_dir: &Path, thumbs_dir: &Path, key: &str) -> Result<(), String> {
+    write_atomic(&reset_marker(art_dir, key), b"").map_err(|e| e.to_string())?;
+    remove_if_present(&art_dir.join(format!("{key}.sync.jpg")))?;
+    remove_if_present(&art_dir.join(format!("{key}.jpg")))?;
+    clear_thumbs(thumbs_dir, key)
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct AlbumRef {
+    pub artist: String,
+    pub album: String,
+}
+
+/// "Reset Album Cover": back to what the song files themselves carry.
+#[tauri::command]
+pub fn reset_album_art(app: tauri::AppHandle, albums: Vec<AlbumRef>) -> Result<(), String> {
+    let art = cache_subdir(&app, "artwork")?;
+    let thumbs = cache_subdir(&app, "thumbs")?;
+    for a in &albums {
+        reset_art(&art, &thumbs, &cache_key(&[&a.artist, &a.album]))?;
+    }
+    Ok(())
+}
+
 async fn itunes_lookup_art(artist: &str, album: &str) -> Result<Option<Vec<u8>>, String> {
     let client = http_client()?;
     // No artist for an album that has several: search by its name alone.
@@ -192,33 +242,33 @@ async fn itunes_lookup_art(artist: &str, album: &str) -> Result<Option<Vec<u8>>,
 /// `None` if nothing was found. Cached on disk by (artist, album).
 ///
 /// Prefers `<key>.sync.jpg` over this device's own `<key>.jpg` (this same
-/// function's past iTunes guesses) whenever both exist.
+/// function's past iTunes guesses) whenever both exist. `cached_only` stops
+/// there, without going online.
 #[tauri::command]
 pub async fn fetch_album_art(
     app: tauri::AppHandle,
     artist: String,
     album: String,
+    cached_only: Option<bool>,
 ) -> Result<Option<String>, String> {
     if artist.trim().is_empty() && album.trim().is_empty() {
         return Ok(None);
     }
     let dir = cache_subdir(&app, "artwork")?;
     let key = cache_key(&[&artist, &album]);
-    let sync_hit = dir.join(format!("{key}.sync.jpg"));
     let hit = dir.join(format!("{key}.jpg"));
     let miss = dir.join(format!("{key}.miss"));
 
-    if let Ok(data) = std::fs::read(&sync_hit) {
+    if let Some(data) = cached_art(&dir, &key) {
         return Ok(Some(bytes_to_data_uri("image/jpeg", &data)));
     }
-    if let Ok(data) = std::fs::read(&hit) {
-        return Ok(Some(bytes_to_data_uri("image/jpeg", &data)));
-    }
-    if fresh_miss(&miss) {
+    if cached_only.unwrap_or(false) || online_art_blocked(&dir, &key) || fresh_miss(&miss) {
         return Ok(None);
     }
 
     match itunes_lookup_art(&artist, &album).await {
+        // Reset while the lookup was running.
+        Ok(Some(_)) if online_art_blocked(&dir, &key) => Ok(None),
         Ok(Some(bytes)) => {
             write_atomic(&hit, &bytes).map_err(|e| e.to_string())?;
             let _ = std::fs::remove_file(&miss);
@@ -290,11 +340,13 @@ pub async fn ensure_album_art(
         }
     }
 
-    if !lookup_online.unwrap_or(true) {
+    if !lookup_online.unwrap_or(true) || online_art_blocked(&dir, &key) {
         return Ok(false);
     }
 
     match itunes_lookup_art(&artist, &album).await {
+        // Reset while the lookup was running.
+        Ok(Some(_)) if online_art_blocked(&dir, &key) => Ok(false),
         Ok(Some(bytes)) => {
             write_atomic(&hit, &bytes).map_err(|e| e.to_string())?;
             let _ = std::fs::remove_file(&miss);
@@ -598,9 +650,7 @@ fn source_art_bytes(app: &tauri::AppHandle, artist: &str, album: &str, path: &st
     }
     let key = cache_key(&[artist, album]);
     let dir = cache_subdir(app, "artwork").ok()?;
-    std::fs::read(dir.join(format!("{key}.sync.jpg")))
-        .or_else(|_| std::fs::read(dir.join(format!("{key}.jpg"))))
-        .ok()
+    cached_art(&dir, &key)
 }
 
 /// One (artist, album)'s thumbnail at `size`: the cached file if already on
@@ -757,10 +807,12 @@ pub async fn prewarm_album_thumbs(
 /// would otherwise keep serving the old image in the album grid.
 #[tauri::command]
 pub fn clear_album_thumb_cache(app: tauri::AppHandle, artist: String, album: String) -> Result<(), String> {
-    let dir = cache_subdir(&app, "thumbs")?;
-    let key = cache_key(&[&artist, &album]);
+    clear_thumbs(&cache_subdir(&app, "thumbs")?, &cache_key(&[&artist, &album]))
+}
+
+fn clear_thumbs(dir: &Path, key: &str) -> Result<(), String> {
     let prefix = format!("{key}-");
-    let entries = match std::fs::read_dir(&dir) {
+    let entries = match std::fs::read_dir(dir) {
         Ok(e) => e,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
         Err(e) => return Err(e.to_string()),
@@ -868,6 +920,30 @@ pub async fn fetch_lyrics(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_reset_drops_the_images_and_blocks_online_lookups_for_that_album_only() {
+        let art = tempfile::tempdir().unwrap();
+        let thumbs = tempfile::tempdir().unwrap();
+        let (key, other) = (cache_key(&["A", "One"]), cache_key(&["A", "Two"]));
+        for k in [&key, &other] {
+            std::fs::write(art.path().join(format!("{k}.jpg")), b"img").unwrap();
+            std::fs::write(art.path().join(format!("{k}.sync.jpg")), b"img").unwrap();
+            std::fs::write(thumbs.path().join(format!("{k}-64.jpg")), b"img").unwrap();
+        }
+        assert!(!online_art_blocked(art.path(), &key));
+
+        reset_art(art.path(), thumbs.path(), &key).unwrap();
+
+        assert_eq!(cached_art(art.path(), &key), None);
+        assert!(!thumbs.path().join(format!("{key}-64.jpg")).exists());
+        assert!(online_art_blocked(art.path(), &key));
+        assert_eq!(cached_art(art.path(), &other), Some(b"img".to_vec()));
+        assert!(thumbs.path().join(format!("{other}-64.jpg")).exists());
+        assert!(!online_art_blocked(art.path(), &other));
+        // Resetting an album with nothing cached is fine too.
+        reset_art(art.path(), thumbs.path(), &key).unwrap();
+    }
 
     #[test]
     fn parses_itunes_albums_with_upscaled_art() {
