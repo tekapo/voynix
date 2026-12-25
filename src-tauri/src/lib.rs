@@ -327,6 +327,7 @@ pub fn run() {
             show_in_finder,
             relaunch_app,
             tags::get_track_artwork,
+            tags::first_artwork_path,
             tags::set_track_artwork,
             tags::get_track_file_info,
             tags::write_track_tags,

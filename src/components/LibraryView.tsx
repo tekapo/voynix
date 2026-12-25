@@ -6,7 +6,7 @@ import { albumOf } from '../albumName';
 import { UNKNOWN_ARTIST } from '../names';
 import { useAlbumThumb } from '../albumArt';
 import { useArtistThumb } from '../artistArt';
-import { ThumbPlaceholder } from './CoverArt';
+import { ThumbPlaceholder, useStandInArtist } from './CoverArt';
 import { AlbumFavoriteMark } from './AlbumFavorite';
 
 interface LibraryViewProps {
@@ -40,7 +40,8 @@ export const AlbumThumb: React.FC<{ track: Track; size?: number; className?: str
     ({ track, size = THUMB_SIZE, className = 'library-list-art' }) => {
         const art = useAlbumThumb(track, size);
         // No cover of its own: borrow the artist's image, else the album's initial.
-        const artistArt = useArtistThumb(art ? null : track.artist ?? null);
+        const standIn = useStandInArtist(track);
+        const artistArt = useArtistThumb(art ? null : standIn);
         const src = art || artistArt;
         return src
             ? <img className={className} src={src} alt="" loading="lazy" />

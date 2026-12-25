@@ -61,13 +61,23 @@ const blankLast = (a: string, b: string) => {
     return textCmp(a, b);
 };
 
-export function compareNatural(a: Track, b: Track): number {
+/** The fields the natural order looks at. */
+export type NaturalSortFields = Pick<Track, 'title' | 'artist' | 'album' | 'disc_no' | 'track_no'>;
+
+/** Order within one album, whoever the artists are: disc -> track -> title. */
+export function compareWithinAlbum(a: NaturalSortFields, b: NaturalSortFields): number {
     return (
-        blankLast(a.artist || '', b.artist || '') ||
-        blankLast(a.album || '', b.album || '') ||
         (a.disc_no ?? 1) - (b.disc_no ?? 1) ||
         (a.track_no ?? 999999) - (b.track_no ?? 999999) ||
         textCmp(a.title, b.title)
+    );
+}
+
+export function compareNatural(a: NaturalSortFields, b: NaturalSortFields): number {
+    return (
+        blankLast(a.artist || '', b.artist || '') ||
+        blankLast(a.album || '', b.album || '') ||
+        compareWithinAlbum(a, b)
     );
 }
 

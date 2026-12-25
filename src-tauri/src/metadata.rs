@@ -156,7 +156,8 @@ fn touch_miss(p: &Path) {
 
 async fn itunes_lookup_art(artist: &str, album: &str) -> Result<Option<Vec<u8>>, String> {
     let client = http_client()?;
-    let term = format!("{artist} {album}");
+    // No artist for an album that has several: search by its name alone.
+    let term = format!("{artist} {album}").trim().to_string();
     let resp = client
         .get("https://itunes.apple.com/search")
         .query(&[("term", term.as_str()), ("entity", "album"), ("limit", "1")])

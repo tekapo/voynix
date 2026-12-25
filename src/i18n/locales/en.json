@@ -1,6 +1,7 @@
 {
   "common": {
     "unknownArtist": "Unknown Artist",
+    "variousArtists": "Various Artists",
     "playlist": "Playlist",
     "cancel": "Cancel",
     "save": "Save",

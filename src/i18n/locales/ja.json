@@ -1,6 +1,7 @@
 {
   "common": {
     "unknownArtist": "不明なアーティスト",
+    "variousArtists": "さまざまなアーティスト",
     "playlist": "プレイリスト",
     "cancel": "キャンセル",
     "save": "保存",

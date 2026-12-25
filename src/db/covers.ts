@@ -48,6 +48,55 @@ export async function setAlbumCover(artist: string, album: string, imageDataUri:
     );
 }
 
+/** An (artist, album) pair a cover can be set on. */
+export interface AlbumCoverRef {
+    artist: string;
+    album: string;
+}
+
+/** The cover for an album whose tracks have several artists: the override set
+ *  last on any of `refs`, or null when none is set. */
+export async function getLatestAlbumCover(refs: AlbumCoverRef[]): Promise<string | null> {
+    const db = await getDb();
+    const artistsByAlbum = new Map<string, Set<string>>();
+    for (const ref of refs) {
+        const key = albumCoverKey(ref.artist, ref.album);
+        const artists = artistsByAlbum.get(key.album) ?? new Set();
+        artistsByAlbum.set(key.album, artists.add(key.artist));
+    }
+    let latest: { artist: string; album: string; updated_at: number } | null = null;
+    for (const [album, artists] of artistsByAlbum) {
+        const rows: { artist: string; updated_at: number }[] = await db.select(
+            "SELECT artist, updated_at FROM album_covers WHERE album = $1 AND image_data_uri IS NOT NULL",
+            [album]
+        );
+        for (const row of rows) {
+            if (artists.has(row.artist) && (!latest || row.updated_at > latest.updated_at)) latest = { ...row, album };
+        }
+    }
+    return latest ? getAlbumCover(latest.artist, latest.album) : null;
+}
+
+/** `setAlbumCover` for every artist of an album at once. */
+export async function setAlbumCovers(refs: AlbumCoverRef[], imageDataUri: string | null) {
+    const db = await getDb();
+    const now = Date.now();
+    const keys = new Map(refs.map(r => {
+        const key = albumCoverKey(r.artist, r.album);
+        return [`${key.artist}\u0000${key.album}`, key] as const;
+    }));
+    await batchExecute(db, {
+        rows: [...keys.values()],
+        cols: 4,
+        perChunk: 20, // see applyAlbumCovers
+        toParams: k => [k.artist, k.album, imageDataUri, now],
+        sql: tuples => `
+            INSERT INTO album_covers (artist, album, image_data_uri, updated_at) VALUES ${tuples}
+            ON CONFLICT(artist, album) DO UPDATE SET
+              image_data_uri = excluded.image_data_uri, updated_at = excluded.updated_at`,
+    });
+}
+
 /** Keys of every album-cover row (including cleared `null` ones), as "artist\u0000album". */
 export async function getAlbumCoverKeys(): Promise<Set<string>> {
     const db = await getDb();

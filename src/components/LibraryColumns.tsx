@@ -3,6 +3,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { activatable } from '../lib/a11y';
+import { AlbumGroup, albumArtistLabel, groupAlbums } from '../albumGroup';
 import { albumOf } from '../albumName';
 import { artistOf, artistLabel, UNKNOWN_ARTIST } from '../names';
 import { Track } from '../types';
@@ -34,21 +35,15 @@ export function collectionMeta(tracks: Track[], t: TFunction): string {
         : t('libraryColumns.metaHours', { count: songs, hours, minutes });
 }
 
-/** Groups already-sorted tracks (sortNatural order: artist -> album -> disc ->
- *  track) into consecutive album runs, keeping that order. Two different
- *  artists' albums that happen to share a name stay separate, since a run
- *  breaks on artist OR album change. */
-function groupByAlbum(tracks: Track[]): { artist: string; album: string; tracks: Track[] }[] {
-    const groups: { artist: string; album: string; tracks: Track[] }[] = [];
+/** One artist's already-sorted tracks (sortNatural order: album -> disc ->
+ *  track) as consecutive album runs, keeping that order. */
+function artistAlbums(tracks: Track[]): AlbumGroup[] {
+    const groups: AlbumGroup[] = [];
     for (const t of tracks) {
-        const artist = artistOf(t);
         const album = albumOf(t);
         const last = groups[groups.length - 1];
-        if (last && last.artist === artist && last.album === album) {
-            last.tracks.push(t);
-        } else {
-            groups.push({ artist, album, tracks: [t] });
-        }
+        if (last && last.album === album) last.tracks.push(t);
+        else groups.push({ album, tracks: [t], compilation: false, albumArtist: null });
     }
     return groups;
 }
@@ -86,9 +81,7 @@ interface LibraryColumnsProps {
 }
 
 const AlbumSection: React.FC<{
-    artist: string;
-    album: string;
-    tracks: Track[];
+    group: AlbumGroup;
     showArtist: boolean;
     large: boolean;
     currentTrack: Track | null;
@@ -101,8 +94,9 @@ const AlbumSection: React.FC<{
     onAlbumMore: (e: React.MouseEvent, album: string, track: Track | null) => void;
     favorite: boolean;
     onToggleAlbumFavorite: (album: string) => void;
-}> = ({ artist, album, tracks, showArtist, large, currentTrack, loadedTrackId, onTrackClick, onTrackActivate, onTrackContextMenu, onToggleFavorite, onToggleDislike, onAlbumMore, favorite, onToggleAlbumFavorite }) => {
+}> = ({ group, showArtist, large, currentTrack, loadedTrackId, onTrackClick, onTrackActivate, onTrackContextMenu, onToggleFavorite, onToggleDislike, onAlbumMore, favorite, onToggleAlbumFavorite }) => {
     const { t } = useTranslation();
+    const { album, tracks } = group;
     // Only worth a per-row artist cell when this album's own tracks disagree
     // (e.g. a compilation) — otherwise it's redundant with the section header.
     const mixedArtists = useMemo(() => new Set(tracks.map(artistOf)).size > 1, [tracks]);
@@ -117,7 +111,7 @@ const AlbumSection: React.FC<{
                 />
                 <div className="album-section-meta">
                     <div className="album-section-title">{album}</div>
-                    {showArtist && <div className="album-section-artist">{artist === UNKNOWN_ARTIST ? t('common.unknownArtist') : artist}</div>}
+                    {showArtist && <div className="album-section-artist">{albumArtistLabel(group, t)}</div>}
                     <div className="album-section-count">{collectionMeta(tracks, t)}</div>
                 </div>
                 <AlbumFavoriteButton album={album} favorite={favorite} onToggle={onToggleAlbumFavorite} className="album-section-more album-favorite-btn" size={16} />
@@ -190,7 +184,10 @@ export const LibraryColumns: React.FC<LibraryColumnsProps> = ({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [selected, virtualized]);
 
-    const albumGroups = useMemo(() => groupByAlbum(tracks), [tracks]);
+    const albumGroups = useMemo(
+        () => (viewMode === 'albums' ? groupAlbums(tracks) : artistAlbums(tracks)),
+        [viewMode, tracks],
+    );
 
     const renderRow = (item: string, extra?: { style: React.CSSProperties; measureRef: (node: Element | null) => void }) => {
         const track = artFor(item);
@@ -267,10 +264,8 @@ export const LibraryColumns: React.FC<LibraryColumnsProps> = ({
                         <div className="album-sections">
                             {albumGroups.map(g => (
                                 <AlbumSection
-                                    key={`${g.artist}␟${g.album}`}
-                                    artist={g.artist}
-                                    album={g.album}
-                                    tracks={g.tracks}
+                                    key={g.tracks[0].id}
+                                    group={g}
                                     showArtist={viewMode === 'albums'}
                                     large={viewMode === 'albums'}
                                     currentTrack={currentTrack}

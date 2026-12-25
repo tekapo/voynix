@@ -80,8 +80,9 @@ export function resolveCached<T>(
     const hit = cache.get(key);
     if (hit !== undefined) return hit instanceof Promise ? hit : Promise.resolve(hit);
 
-    const p = resolveUncached().then((value) => {
-        cache.remember(key, value);
+    const p: Promise<T | null> = resolveUncached().then((value) => {
+        // Cleared (or looked up afresh) meanwhile: this answer may be out of date.
+        if (cache.get(key) === p) cache.remember(key, value);
         return value;
     });
     cache.set(key, p);

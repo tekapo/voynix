@@ -1,15 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
+import type { Track } from "../types";
 
 const invoke = vi.hoisted(() => vi.fn());
 const dialog = vi.hoisted(() => ({ open: vi.fn() }));
-const albumArt = vi.hoisted(() => ({ invalidateAlbumArt: vi.fn() }));
+const albumArt = vi.hoisted(() => ({ COMPILATION_ARTIST: "", albumCoverRefs: vi.fn(), invalidateAlbumArt: vi.fn(), isCompilationTrack: vi.fn() }));
 const artistArt = vi.hoisted(() => ({ invalidateArtistArt: vi.fn() }));
 const db = vi.hoisted(() => ({
-  getAlbumCover: vi.fn(),
+  getLatestAlbumCover: vi.fn(),
   getArtistCoverKeys: vi.fn(),
   moveAlbumFavorite: vi.fn(),
-  setAlbumCover: vi.fn(),
+  setAlbumCovers: vi.fn(),
   setArtistCover: vi.fn(),
   updateTrackTags: vi.fn(),
 }));
@@ -45,16 +46,20 @@ const fields = (over: Record<string, unknown> = {}) => ({
   ...over,
 }) as never;
 
-function setup(artists: string[] = []) {
+function setup(artists: string[] = [], allTracks: Track[] = []) {
   const params = {
     setError: vi.fn(),
     refreshPlaylists: vi.fn().mockResolvedValue(undefined),
     patchCurrentTrackIfId: vi.fn(),
     artists,
+    allTracks,
   };
   const { result } = renderHook(() => useArtworkActions(params));
   return { params, result };
 }
+
+/** What albumCoverRefs says a cover change must cover. */
+const REFS = [{ artist: "Artist", album: "Album" }, { artist: "Guest", album: "Album" }];
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -62,9 +67,11 @@ beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   invoke.mockResolvedValue(undefined);
   dialog.open.mockResolvedValue(null);
-  db.getAlbumCover.mockResolvedValue(null);
+  db.getLatestAlbumCover.mockResolvedValue(null);
   db.getArtistCoverKeys.mockResolvedValue(new Set());
-  db.setAlbumCover.mockResolvedValue(undefined);
+  db.setAlbumCovers.mockResolvedValue(undefined);
+  albumArt.albumCoverRefs.mockReturnValue(REFS);
+  albumArt.isCompilationTrack.mockReturnValue(false);
   db.setArtistCover.mockResolvedValue(undefined);
   db.updateTrackTags.mockResolvedValue(undefined);
 });
@@ -90,6 +97,14 @@ describe("handleSetArtwork", () => {
     await act(() => result.current.handleSetArtwork(track()));
     expect(invoke).not.toHaveBeenCalled();
     expect(params.setError).not.toHaveBeenCalled();
+  });
+
+  it("also clears the shared thumbnail of an album with several artists", async () => {
+    dialog.open.mockResolvedValue("/img/c.jpg");
+    albumArt.isCompilationTrack.mockReturnValue(true);
+    const { result } = setup();
+    await act(() => result.current.handleSetArtwork(track()));
+    expect(invoke).toHaveBeenCalledWith("clear_album_thumb_cache", { artist: "", album: "Album" });
   });
 
   it("embeds the image, then clears the album thumbnail cache and invalidates the art", async () => {
@@ -183,21 +198,97 @@ describe("handleSaveAlbumTags", () => {
     expect(onProgress).toHaveBeenLastCalledWith(2, 2);
     expect(params.refreshPlaylists).toHaveBeenCalledTimes(1);
     // Nothing was renamed, so the cover is neither moved nor invalidated.
-    expect(db.getAlbumCover).not.toHaveBeenCalled();
+    expect(db.getLatestAlbumCover).not.toHaveBeenCalled();
     expect(albumArt.invalidateAlbumArt).not.toHaveBeenCalled();
   });
 
   it("carries the cover override over to the new key and clears both thumbnails on a rename", async () => {
     invoke.mockResolvedValue({ track_key: "new", content_hash: "h" });
-    db.getAlbumCover.mockResolvedValue("data:image/png;base64,AAA");
+    db.getLatestAlbumCover.mockResolvedValue("data:image/png;base64,AAA");
     const { result } = setup();
     await act(() => result.current.handleSaveAlbumTags(two(), { artist: "Artist", album: "Renamed" } as never, vi.fn()));
-    expect(db.getAlbumCover).toHaveBeenCalledWith("Artist", "Album");
-    expect(db.setAlbumCover).toHaveBeenNthCalledWith(1, "Artist", "Renamed", "data:image/png;base64,AAA");
-    expect(db.setAlbumCover).toHaveBeenNthCalledWith(2, "Artist", "Album", null);
+    expect(db.getLatestAlbumCover).toHaveBeenCalledWith([{ artist: "Artist", album: "Album" }]);
+    expect(db.setAlbumCovers).toHaveBeenNthCalledWith(1, [{ artist: "Artist", album: "Renamed" }], "data:image/png;base64,AAA");
+    expect(db.setAlbumCovers).toHaveBeenNthCalledWith(2, [{ artist: "Artist", album: "Album" }], null);
     expect(invoke).toHaveBeenCalledWith("clear_album_thumb_cache", { artist: "Artist", album: "Album" });
     expect(invoke).toHaveBeenCalledWith("clear_album_thumb_cache", { artist: "Artist", album: "Renamed" });
     expect(albumArt.invalidateAlbumArt).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps each song's own artist when none is given, and moves every artist's cover", async () => {
+    invoke.mockResolvedValue({ track_key: "new", content_hash: "h" });
+    db.getLatestAlbumCover.mockResolvedValue("data:cover");
+    const { result } = setup();
+    const [a, b] = two() as unknown as Record<string, unknown>[];
+    const tracks = [a, { ...b, artist: "Guest" }] as never;
+    await act(() => result.current.handleSaveAlbumTags(tracks, { album: "Renamed" }, vi.fn()));
+
+    const written = invoke.mock.calls.filter(([cmd]) => cmd === "write_track_tags").map(([, args]) => args.edit.artist);
+    expect(written.sort()).toEqual(["Artist", "Guest"]);
+    expect(db.updateTrackTags.mock.calls.map(c => c[2].artist).sort()).toEqual(["Artist", "Guest"]);
+    expect(db.setAlbumCovers).toHaveBeenNthCalledWith(1, [{ artist: "Artist", album: "Renamed" }, { artist: "Guest", album: "Renamed" }], "data:cover");
+    expect(db.setAlbumCovers).toHaveBeenNthCalledWith(2, [{ artist: "Artist", album: "Album" }, { artist: "Guest", album: "Album" }], null);
+    expect(invoke).toHaveBeenCalledWith("clear_album_thumb_cache", { artist: "", album: "Album" });
+  });
+
+  it("keeps each song's own album tag when none is given", async () => {
+    invoke.mockResolvedValue({ track_key: "new", content_hash: "h" });
+    const { result } = setup();
+    const [a, b] = two() as Track[];
+    await act(() => result.current.handleSaveAlbumTags([{ ...a, album: undefined }, b], { genre: "Pop" }, vi.fn()));
+    const written = invoke.mock.calls.filter(([cmd]) => cmd === "write_track_tags").map(([, args]) => args.edit.album);
+    expect(written.sort()).toEqual(["", "Album"]);
+    expect(db.setAlbumCovers).not.toHaveBeenCalled();
+  });
+
+  describe("when files fail to rename", () => {
+    const guestAlbum = () => { const [a, b] = two() as Track[]; return [a, { ...b, artist: "Guest" }]; };
+    const failOn = (match: string) => invoke.mockImplementation(async (cmd: string, args: { path?: string }) => {
+      if (cmd === "write_track_tags" && args.path?.includes(match)) throw new Error("locked");
+      return { track_key: "new", content_hash: "h" };
+    });
+
+    it("leaves the cover on the songs that kept the old name", async () => {
+      db.getLatestAlbumCover.mockResolvedValue("data:cover");
+      failOn("b.mp3");
+      const { result } = setup();
+      await expect(act(() => result.current.handleSaveAlbumTags(guestAlbum(), { album: "Renamed" }, vi.fn()))).rejects.toThrow("1/2 files failed");
+      expect(db.setAlbumCovers.mock.calls).toEqual([
+        [[{ artist: "Artist", album: "Renamed" }], "data:cover"],
+        [[{ artist: "Artist", album: "Album" }], null],
+      ]);
+    });
+
+    it("leaves the covers alone when every file fails", async () => {
+      db.getLatestAlbumCover.mockResolvedValue("data:cover");
+      failOn(".mp3");
+      const { result } = setup();
+      await expect(act(() => result.current.handleSaveAlbumTags(guestAlbum(), { album: "Renamed" }, vi.fn()))).rejects.toThrow("2/2 files failed");
+      expect(db.setAlbumCovers).not.toHaveBeenCalled();
+    });
+
+    it("moves the favorite mark once a retry renames the rest", async () => {
+      invoke.mockResolvedValue({ track_key: "new", content_hash: "h" });
+      const { result } = setup();
+      const [a, b] = two() as Track[];
+      await act(() => result.current.handleSaveAlbumTags([{ ...a, album: "Renamed" }, b], { album: "Renamed" }, vi.fn()));
+      expect(db.moveAlbumFavorite).toHaveBeenCalledWith("Album", "Renamed", false);
+    });
+  });
+
+  it("doesn't drop the cover when only the case of the name changes", async () => {
+    invoke.mockResolvedValue({ track_key: "new", content_hash: "h" });
+    db.getLatestAlbumCover.mockResolvedValue("data:cover");
+    const { result } = setup();
+    await act(() => result.current.handleSaveAlbumTags(two(), { album: "ALBUM" }, vi.fn()));
+    expect(db.setAlbumCovers).not.toHaveBeenCalledWith(expect.anything(), null);
+  });
+
+  it("keeps the favorite mark on the old name while an unrelated album still has it", async () => {
+    invoke.mockResolvedValue({ track_key: "new", content_hash: "h" });
+    const { result } = setup([], [...two(), track({ id: "other", artist: "Someone", file_path: "/m/Someone/Album/x.mp3" })] as never);
+    await act(() => result.current.handleSaveAlbumTags(two(), { album: "Renamed" }, vi.fn()));
+    expect(db.moveAlbumFavorite).toHaveBeenLastCalledWith("Album", "Renamed", true);
   });
 
   it("moves the favorite mark on a rename, keeping the old one while a file still carries it", async () => {
@@ -245,33 +336,25 @@ describe("album cover overrides", () => {
     const { result } = setup();
     await act(() => result.current.handleSetAlbumCover(track()));
     expect(invoke).toHaveBeenCalledWith("read_image_as_data_uri", { imagePath: "/img/c.jpg" });
-    expect(db.setAlbumCover).toHaveBeenCalledWith("Artist", "Album", "data:image/jpeg;base64,BBB");
+    expect(db.setAlbumCovers).toHaveBeenCalledWith(REFS, "data:image/jpeg;base64,BBB");
     expect(albumArt.invalidateAlbumArt).toHaveBeenCalledTimes(1);
-  });
-
-  it("keys an untagged album by its folder name", async () => {
-    dialog.open.mockResolvedValue("/img/c.jpg");
-    invoke.mockResolvedValue("data:x");
-    const { result } = setup();
-    await act(() => result.current.handleSetAlbumCover(track({ album: undefined })));
-    expect(db.setAlbumCover).toHaveBeenCalledWith("Artist", "Album", "data:x");
   });
 
   it("does nothing when the picker is cancelled", async () => {
     const { result } = setup();
     await act(() => result.current.handleSetAlbumCover(track()));
-    expect(db.setAlbumCover).not.toHaveBeenCalled();
+    expect(db.setAlbumCovers).not.toHaveBeenCalled();
   });
 
   it("resets by writing null", async () => {
     const { result } = setup();
     await act(() => result.current.handleResetAlbumCover(track()));
-    expect(db.setAlbumCover).toHaveBeenCalledWith("Artist", "Album", null);
+    expect(db.setAlbumCovers).toHaveBeenCalledWith(REFS, null);
     expect(albumArt.invalidateAlbumArt).toHaveBeenCalledTimes(1);
   });
 
   it("reports a failed reset", async () => {
-    db.setAlbumCover.mockRejectedValue("nope");
+    db.setAlbumCovers.mockRejectedValue("nope");
     const { params, result } = setup();
     await act(() => result.current.handleResetAlbumCover(track()));
     expect(params.setError).toHaveBeenCalledWith(expect.stringContaining("nope"));
@@ -283,7 +366,7 @@ describe("album cover overrides", () => {
     const { result } = setup();
     await act(() => result.current.applyAlbumCoverUrl(track(), "https://img/c.jpg"));
     expect(invoke).toHaveBeenCalledWith("fetch_image_as_data_uri", { url: "https://img/c.jpg" });
-    expect(db.setAlbumCover).toHaveBeenCalledWith("Artist", "Album", "data:fetched");
+    expect(db.setAlbumCovers).toHaveBeenCalledWith(REFS, "data:fetched");
     expect(albumArt.invalidateAlbumArt).toHaveBeenCalledTimes(1);
   });
 });

@@ -330,6 +330,28 @@ pub async fn get_track_artwork(path: String) -> Result<Option<String>, String> {
     .map_err(|e| e.to_string())
 }
 
+/// The first of `paths` with an embedded cover. iCloud placeholders are skipped:
+/// reading one would force a full download.
+fn first_with_artwork(paths: &[String]) -> Option<String> {
+    paths
+        .iter()
+        .find(|p| {
+            let path = Path::new(p.as_str());
+            !is_dataless(path) && read_embedded_picture(path).is_some()
+        })
+        .cloned()
+}
+
+/// Which file of an album to take the cover from, for an album whose tracks
+/// share one cover whoever the artists are (see `setCompilations` in albumArt.ts).
+/// Async for the same reason as `get_track_artwork`.
+#[tauri::command]
+pub async fn first_artwork_path(paths: Vec<String>) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || first_with_artwork(&paths))
+        .await
+        .map_err(|e| e.to_string())
+}
+
 /// Makes `picture` the file's only embedded picture. Everything reads the *first*
 /// one (`read_embedded_picture`), so appending would leave the old cover showing
 /// and add more image bytes to the file on every change.
@@ -524,6 +546,26 @@ mod tests {
         set_track_artwork(path_str, second.to_string_lossy().to_string()).unwrap();
         let pic = read_embedded_picture(&path).expect("cover should still be embedded");
         assert_eq!(pic.data(), b"\xff\xd8JPG-second");
+    }
+
+    #[test]
+    fn first_artwork_path_finds_the_first_file_with_a_cover() {
+        let dir = tempdir().unwrap();
+        let mut paths = Vec::new();
+        for name in ["a", "b", "c"] {
+            let sub = dir.path().join(name);
+            std::fs::create_dir(&sub).unwrap();
+            paths.push(tagged_wav(&sub).to_string_lossy().to_string());
+        }
+        let png = dir.path().join("cover.png");
+        std::fs::write(&png, b"\x89PNG").unwrap();
+        let png = png.to_string_lossy().to_string();
+        assert_eq!(first_with_artwork(&paths), None);
+
+        set_track_artwork(paths[2].clone(), png.clone()).unwrap();
+        set_track_artwork(paths[1].clone(), png).unwrap();
+        assert_eq!(first_with_artwork(&paths), Some(paths[1].clone()));
+        assert_eq!(first_with_artwork(&["/nonexistent/song.mp3".to_string()]), None);
     }
 
     #[test]

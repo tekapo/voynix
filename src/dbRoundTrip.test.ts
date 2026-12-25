@@ -49,6 +49,10 @@ import {
     getFavoriteAlbums,
     moveAlbumFavorite,
     setAlbumFavorite,
+    getAlbumCover,
+    getLatestAlbumCover,
+    setAlbumCover,
+    setAlbumCovers,
     applyManifestStats,
     applySyncInbox,
     buildRemoteLibrary,
@@ -592,5 +596,43 @@ describe("remote library over real SQLite", () => {
         expect(lib.playlists.find(p => p.name === "Mix")?.track_keys).toEqual(["song-1"]);
         expect(lib.tracks).toHaveLength(1);
         expect([...lib.tracks[0].file_paths].sort()).toEqual(["/Volumes/old-disk/song-1.mp3", "/music/mac/song-1.mp3"]);
+    });
+});
+
+describe("covers of an album with several artists", () => {
+    const refs = [{ artist: "Artist A", album: "OST" }, { artist: "Artist B", album: "OST" }];
+
+    beforeEach(async () => {
+        setActiveDevice(createDevice("covers"));
+        _resetInitForTests();
+        await initDb();
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("uses the cover set last, whichever artist it was set on", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(2000);
+        await setAlbumCover("Artist A", "OST", "data:new");
+        vi.setSystemTime(1000);
+        await setAlbumCover("Artist B", "OST", "data:old");
+        vi.setSystemTime(3000);
+        await setAlbumCover("Artist C", "OST", "data:unrelated");
+        expect(await getLatestAlbumCover(refs)).toBe("data:new");
+    });
+
+    it("skips an artist whose cover was reset", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(1000);
+        await setAlbumCover("Artist A", "OST", "data:a");
+        vi.setSystemTime(2000);
+        await setAlbumCover("Artist B", "OST", null);
+        expect(await getLatestAlbumCover(refs)).toBe("data:a");
+    });
+
+    it("sets and resets every artist's cover together", async () => {
+        await setAlbumCovers(refs, "data:x");
+        expect([await getAlbumCover("artist a", "ost"), await getAlbumCover("artist b", "ost")]).toEqual(["data:x", "data:x"]);
+        await setAlbumCovers(refs, null);
+        expect(await getLatestAlbumCover(refs)).toBeNull();
     });
 });

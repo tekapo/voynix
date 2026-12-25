@@ -1,9 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import "./App.css";
-import { invalidateAlbumArt, useNowPlayingArtwork } from "./albumArt";
+import { invalidateAlbumArt, isCompilationTrack, setCompilations, useNowPlayingArtwork } from "./albumArt";
+import { groupAlbums } from "./albumGroup";
 import { albumOf, effectiveAlbum } from "./albumName";
 import { artistOf, UNKNOWN_ARTIST } from "./names";
 import i18n, { LanguagePreference } from "./i18n";
@@ -327,15 +328,14 @@ function App() {
   const [artistImagePickerArtist, setArtistImagePickerArtist] = useState<string | null>(null);
   // "Get Info…" dialog (per-track, from TrackContextMenu).
   const [infoTrack, setInfoTrack] = useState<Track | null>(null);
-  // "Get Info…" dialog (per-album, from AlbumContextMenu) — holds one
-  // representative track; albumTracksFor() resolves the full track list.
   // "Find Album Cover…" picker (per-album, from AlbumContextMenu / track menu).
   // Favorite albums by name, and the Albums view's "favorites only" switch
   // (deliberately not persisted: a restart shows every album again).
   const [favoriteAlbums, setFavoriteAlbums] = useState<ReadonlySet<string>>(new Set());
   const [favoriteAlbumsOnly, setFavoriteAlbumsOnly] = useState(false);
   const [albumCoverPickerTrack, setAlbumCoverPickerTrack] = useState<Track | null>(null);
-  const [albumInfoTrack, setAlbumInfoTrack] = useState<Track | null>(null);
+  // "Get Info…" dialog (per-album, from AlbumContextMenu): the album's track ids.
+  const [albumInfoIds, setAlbumInfoIds] = useState<string[]>([]);
 
   const {
     isSyncModalOpen,
@@ -1205,7 +1205,7 @@ function App() {
     } else if (viewMode === 'artists' && viewFilter) {
       return sortNatural(allTracks.filter(t => artistOf(t) === viewFilter));
     } else if (viewMode === 'albums' && viewFilter) {
-      return sortNatural(allTracks.filter(t => albumOf(t) === viewFilter));
+      return groupAlbums(allTracks.filter(t => albumOf(t) === viewFilter)).flatMap(g => g.tracks);
     } else if (viewMode === 'favorites') {
       return sortNatural(allTracks.filter(t => t.favorite));
     } else if (viewMode === 'most_played') {
@@ -1291,6 +1291,8 @@ function App() {
   const noFavoriteAlbumsText = favoriteAlbumsOnly && !albumNames.some(a => favoriteAlbums.has(a))
     ? t('albumFavorite.none')
     : undefined;
+  // Before the children's effects start resolving covers, hence the layout effect.
+  useLayoutEffect(() => setCompilations(groupAlbums(allTracks)), [allTracks]);
   // One representative track per album, used only to resolve a cover
   // thumbnail for the Albums grid (see LibraryView's artFor). First track
   // encountered wins; good enough since a cover is keyed by (artist, album)
@@ -1423,13 +1425,26 @@ function App() {
     handleSetAlbumCover, applyAlbumCoverUrl, handleResetAlbumCover,
     handleSetArtistImage, handleResetArtistImage, applyArtistImageUrl,
     handleFetchMissingArtistImages, cancelFetchMissingArtistImages,
-  } = useArtworkActions({ setError, refreshPlaylists, patchCurrentTrackIfId, artists });
+  } = useArtworkActions({ setError, refreshPlaylists, patchCurrentTrackIfId, artists, allTracks });
 
   // Album grid's right-click "Play"/"Add to Queue": act on every track in the
   // clicked album (matched by name, same grouping LibraryView's Albums view
   // uses), not just the single representative track the menu was opened with.
   const albumTracksFor = (track: Track): Track[] =>
-    sortNatural(allTracks.filter(t => albumOf(t) === albumOf(track)));
+    groupAlbums(allTracks.filter(t => albumOf(t) === albumOf(track))).flatMap(g => g.tracks);
+
+  // Get Info writes to the files, so it stays on the one album it was opened on,
+  // not every unrelated album that shares its name.
+  // By id, so a partly failed rename still shows the whole album and its error.
+  const openAlbumInfo = (track: Track) => setAlbumInfoIds(
+    groupAlbums(allTracks.filter(t => albumOf(t) === albumOf(track)))
+      .find(g => g.tracks.some(t => t.id === track.id))?.tracks.map(t => t.id) ?? [],
+  );
+  const albumInfoTracks = useMemo(() => {
+    if (albumInfoIds.length === 0) return [];
+    const byId = new Map(allTracks.map(t => [t.id, t]));
+    return albumInfoIds.flatMap(id => byId.get(id) ?? []);
+  }, [albumInfoIds, allTracks]);
 
   const playAlbum = (track: Track) => playCollection(albumTracksFor(track));
   const addAlbumToQueue = (track: Track) => addCollectionToQueue(albumTracksFor(track));
@@ -1859,15 +1874,15 @@ function App() {
           onFindAlbumCover={setAlbumCoverPickerTrack}
           onSetAlbumCover={handleSetAlbumCover}
           onResetAlbumCover={handleResetAlbumCover}
-          onGetInfo={setAlbumInfoTrack}
+          onGetInfo={openAlbumInfo}
           favorite={!!albumContextMenu.album && favoriteAlbums.has(albumContextMenu.album)}
           onToggleFavorite={toggleAlbumFavorite}
           onClose={closeAlbumMenu}
         />
 
         <AlbumInfoModal
-          tracks={albumInfoTrack ? albumTracksFor(albumInfoTrack) : []}
-          onClose={() => setAlbumInfoTrack(null)}
+          tracks={albumInfoTracks}
+          onClose={() => setAlbumInfoIds([])}
           onSave={handleSaveAlbumTags}
           genreSuggestions={genreSuggestions}
         />
@@ -1897,7 +1912,7 @@ function App() {
 
         <AlbumCoverPicker
           isOpen={albumCoverPickerTrack !== null}
-          query={albumCoverPickerTrack ? `${albumCoverPickerTrack.artist ?? ""} ${effectiveAlbum(albumCoverPickerTrack) ?? ""}`.trim() : ""}
+          query={albumCoverPickerTrack ? `${isCompilationTrack(albumCoverPickerTrack) ? "" : albumCoverPickerTrack.artist ?? ""} ${effectiveAlbum(albumCoverPickerTrack) ?? ""}`.trim() : ""}
           onClose={() => setAlbumCoverPickerTrack(null)}
           onSelect={(imageUrl) => applyAlbumCoverUrl(albumCoverPickerTrack!, imageUrl)}
         />

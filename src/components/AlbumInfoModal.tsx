@@ -13,9 +13,10 @@ import { useTranslation } from 'react-i18next';
 import i18n from '../i18n';
 
 export interface AlbumTagFields {
-    artist: string;
-    album: string;
-    /** Omitted when the user didn't touch the genre field (each track keeps its own). */
+    /** Each field is omitted when the user didn't touch it: every track then
+     *  keeps its own value, which may differ from the one shown. */
+    artist?: string;
+    album?: string;
     genre?: string;
 }
 
@@ -32,11 +33,12 @@ interface AlbumInfoModalProps {
 
 type Tab = 'details' | 'tracks';
 
-/** The genre every track shares, or '' when they differ (or have none). */
-const commonGenre = (tracks: Track[]): string => {
-    const first = tracks[0]?.genre ?? '';
-    return tracks.every(t => (t.genre ?? '') === first) ? first : '';
+/** The value every track shares, or null when they differ. */
+const common = (tracks: Track[], field: 'artist' | 'genre'): string | null => {
+    const first = tracks[0]?.[field] ?? '';
+    return tracks.every(t => (t[field] ?? '') === first) ? first : null;
 };
+const commonGenre = (tracks: Track[]): string => common(tracks, 'genre') ?? '';
 
 /**
  * Album-level "Get Info…" — same fixed-header/scrolling-body/fixed-footer
@@ -59,17 +61,33 @@ export const AlbumInfoModal: React.FC<AlbumInfoModalProps> = ({ tracks, onClose,
     const albumInputRef = useRef<HTMLInputElement>(null);
     const first = tracks[0] ?? null;
     const art = useAlbumThumb(first, 96);
+    // The values the form opened with. Not read from `tracks` each time: after a
+    // partly failed save some tracks already carry the new ones.
+    const [initial, setInitial] = useState<{ artist: string | null; album: string; genre: string }>({ artist: '', album: '', genre: '' });
+    const commonArtist = initial.artist;
+    // A blank field on an album with several artists means "leave them alone",
+    // never "erase them all".
+    const artistChanged = commonArtist === null ? artist.trim() !== '' : artist !== commonArtist;
 
+    const albumChanged = album !== initial.album;
+    const genreChanged = genre !== initial.genre;
+
+    // Only when another album is opened: a library reload brings new track
+    // objects, and must not wipe what the user typed or a save error.
+    const openedKey = tracks.map(t => t.id).join('\n');
     useEffect(() => {
         if (tracks.length === 0) return;
-        setArtist(tracks[0].artist ?? '');
-        setAlbum(tracks[0].album ?? '');
-        setGenre(commonGenre(tracks));
+        const opened = { artist: common(tracks, 'artist'), album: tracks[0].album ?? '', genre: commonGenre(tracks) };
+        setInitial(opened);
+        setArtist(opened.artist ?? '');
+        setAlbum(opened.album);
+        setGenre(opened.genre);
         setTab('details');
         setError(null);
         setConfirmDiscard(false);
         setProgress(null);
-    }, [tracks]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [openedKey]);
 
     useEffect(() => {
         if (tracks.length > 0) albumInputRef.current?.focus();
@@ -77,9 +95,7 @@ export const AlbumInfoModal: React.FC<AlbumInfoModalProps> = ({ tracks, onClose,
     }, [tracks.length > 0]);
 
     const dirty = tracks.length > 0 && (
-        artist !== (tracks[0].artist ?? '') ||
-        album !== (tracks[0].album ?? '') ||
-        genre !== commonGenre(tracks)
+        artistChanged || albumChanged || genreChanged
     );
 
     const stats = useMemo(() => {
@@ -98,9 +114,9 @@ export const AlbumInfoModal: React.FC<AlbumInfoModalProps> = ({ tracks, onClose,
         setProgress({ done: 0, total: tracks.length });
         try {
             await onSave(tracks, {
-                artist: artist.trim(),
-                album: album.trim(),
-                ...(genre !== commonGenre(tracks) ? { genre: genre.trim() } : {}),
+                ...(artistChanged ? { artist: artist.trim() } : {}),
+                ...(albumChanged ? { album: album.trim() } : {}),
+                ...(genreChanged ? { genre: genre.trim() } : {}),
             }, (done, total) => setProgress({ done, total }));
             onClose();
         } catch (err) {
@@ -140,7 +156,7 @@ export const AlbumInfoModal: React.FC<AlbumInfoModalProps> = ({ tracks, onClose,
                         : <div className="info-modal-art info-modal-art-placeholder"><Icon name="disc" size={28} /></div>}
                     <div className="info-modal-header-text">
                         <div className="info-modal-title" id="album-info-title" title={album || albumFallback}>{album || albumFallback}</div>
-                        <div className="info-modal-subtitle">{artistLabel({ artist }, t)}</div>
+                        <div className="info-modal-subtitle">{commonArtist === null && !artistChanged ? t('common.variousArtists') : artistLabel({ artist }, t)}</div>
                     </div>
                 </div>
 
@@ -163,7 +179,8 @@ export const AlbumInfoModal: React.FC<AlbumInfoModalProps> = ({ tracks, onClose,
                             <div className="info-modal-fields">
                                 <label htmlFor="album-info-artist">{t('albumInfo.artist')}</label>
                                 <input id="album-info-artist" ref={albumInputRef} type="text" className="modal-input"
-                                    value={artist} onChange={(e) => setArtist(e.target.value)} />
+                                    value={artist} onChange={(e) => setArtist(e.target.value)}
+                                    placeholder={commonArtist === null ? t('common.variousArtists') : undefined} />
 
                                 <label htmlFor="album-info-album">{t('albumInfo.album')}</label>
                                 <input id="album-info-album" type="text" className="modal-input"

@@ -59,7 +59,7 @@ describe("AlbumInfoModal", () => {
 
         await waitFor(() => expect(onSave).toHaveBeenCalledWith(
             tracks,
-            { artist: "The Artist", album: "New Album" }, // genre untouched -> omitted
+            { album: "New Album" }, // the fields left alone are omitted
             expect.any(Function)
         ));
         await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -127,7 +127,7 @@ describe("AlbumInfoModal", () => {
         fireEvent.click(screen.getByRole("button", { name: "Save" }));
         await waitFor(() => expect(onSave).toHaveBeenCalledWith(
             rock,
-            { artist: "The Artist", album: "The Album", genre: "Jazz" },
+            { genre: "Jazz" },
             expect.any(Function)
         ));
     });
@@ -138,5 +138,51 @@ describe("AlbumInfoModal", () => {
         await screen.findByDisplayValue("The Artist");
         expect(screen.getByPlaceholderText("(Multiple)")).toHaveValue("");
         expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    });
+
+    describe("on an album with several artists", () => {
+        const mixed = [
+            makeTrack({ id: "t1", artist: "Ann", genre: "Pop" }),
+            makeTrack({ id: "t2", artist: "Bob", genre: "Pop" }),
+        ];
+        const open = async () => {
+            const onSave = vi.fn().mockResolvedValue(undefined);
+            render(<AlbumInfoModal tracks={mixed} onClose={() => {}} onSave={onSave} />);
+            await screen.findByDisplayValue("The Album");
+            return onSave;
+        };
+        const save = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+        it("leaves each song's artist alone when only the genre changes", async () => {
+            const onSave = await open();
+            const artist = screen.getByLabelText("Artist");
+            expect(artist).toHaveValue("");
+            expect(artist).toHaveAttribute("placeholder", "Various Artists");
+            fireEvent.change(screen.getByLabelText("Genre"), { target: { value: "Soundtrack" } });
+            save();
+            await waitFor(() => expect(onSave).toHaveBeenCalled());
+            expect(onSave.mock.calls[0][1]).toEqual({ genre: "Soundtrack" });
+        });
+
+        it("sets one artist on every song when the user types one", async () => {
+            const onSave = await open();
+            fireEvent.change(screen.getByLabelText("Artist"), { target: { value: "Cid" } });
+            save();
+            await waitFor(() => expect(onSave).toHaveBeenCalled());
+            expect(onSave.mock.calls[0][1]).toEqual({ artist: "Cid" });
+        });
+
+        it("keeps the form and the error when the library reloads after a failed save", async () => {
+            const onSave = vi.fn().mockRejectedValue(new Error("1/2 files failed: b.mp3"));
+            const props = { onClose: () => {}, onSave };
+            const { rerender } = render(<AlbumInfoModal tracks={mixed} {...props} />);
+            fireEvent.change(await screen.findByDisplayValue("The Album"), { target: { value: "New" } });
+            save();
+            await screen.findByText(/1\/2 files failed/);
+            rerender(<AlbumInfoModal tracks={[{ ...mixed[0], album: "New" }, mixed[1]]} {...props} />);
+            expect(screen.getByText(/1\/2 files failed/)).toBeInTheDocument();
+            expect(screen.getByLabelText("Album")).toHaveValue("New");
+            expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+        });
     });
 });

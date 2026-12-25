@@ -173,4 +173,38 @@ describe("LibraryColumns", () => {
         fireEvent.click(screen.getByRole("button", { name: /Back/ }));
         expect(onBack).toHaveBeenCalled();
     });
+
+    describe("albums with several artists", () => {
+        const renderAlbum = (tracks: Track[], viewMode: "albums" | "artists" = "albums") => {
+            render(<LibraryColumns {...baseProps} viewMode={viewMode} items={["OST"]} selected="OST" tracks={tracks} />);
+            return [...document.querySelectorAll<HTMLElement>(".album-section")];
+        };
+
+        it("shows a soundtrack as one album in track order, with each song's artist", () => {
+            const sections = renderAlbum([
+                track({ id: "a", title: "Second", artist: "Artist A", album: "OST", track_no: 2 }),
+                track({ id: "b", title: "First", artist: "Artist B", album: "OST", track_no: 1 }),
+            ]);
+            expect(sections).toHaveLength(1);
+            expect(within(sections[0]).getByText("Various Artists")).toBeInTheDocument();
+            const rows = [...sections[0].querySelectorAll(".album-track-title")].map(r => r.textContent);
+            expect(rows).toEqual(["First — Artist B", "Second — Artist A"]);
+        });
+
+        it("names the album artist when all songs share one", () => {
+            const [section] = renderAlbum([
+                track({ id: "a", title: "One", artist: "Eric Clapton", album: "OST", album_artist: "Eric Clapton" }),
+                track({ id: "b", title: "Two", artist: "Eric Clapton & Guest", album: "OST", album_artist: "Eric Clapton" }),
+            ]);
+            expect(section.querySelector(".album-section-artist")).toHaveTextContent(/^Eric Clapton$/);
+        });
+
+        it("keeps two artists' same-named albums in separate sections", () => {
+            const sections = renderAlbum([
+                track({ id: "a", title: "One", artist: "Artist A", album: "OST", file_path: "/a/OST/1.mp3" }),
+                track({ id: "b", title: "Two", artist: "Artist B", album: "OST", file_path: "/b/OST/1.mp3" }),
+            ]);
+            expect(sections.map(s => s.querySelector(".album-section-artist")?.textContent)).toEqual(["Artist A", "Artist B"]);
+        });
+    });
 });

@@ -81,40 +81,51 @@ export function useContextMenus() {
   const closeAlbumMenu = () => setAlbumContextMenu(prev => ({ ...prev, visible: false }));
   const closeArtistMenu = () => setArtistContextMenu(prev => ({ ...prev, visible: false }));
 
+  const closeAll = () => {
+    closeTrackMenu();
+    closePlaylistMenu();
+    closeLibraryMenu();
+    closeAlbumMenu();
+    closeArtistMenu();
+  };
+
   useEffect(() => {
-    const handleClick = () => {
-      closeTrackMenu();
-      closePlaylistMenu();
-      closeLibraryMenu();
-      closeAlbumMenu();
-      closeArtistMenu();
-    };
-    window.addEventListener('click', handleClick);
-    return () => window.removeEventListener('click', handleClick);
+    window.addEventListener('click', closeAll);
+    return () => window.removeEventListener('click', closeAll);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- closeAll only calls state setters
   }, []);
 
-  const openTrackMenu = (e: React.MouseEvent, track: Track) => {
+  /** Call first when opening a menu. A "..." button opens one with a click, which
+   *  must not go on to the window listener above and close it again. */
+  const beginOpen = (e: React.MouseEvent) => {
     e.preventDefault();
+    if (e.type !== 'click') return;
+    e.stopPropagation();
+    closeAll();
+  };
+
+  const openTrackMenu = (e: React.MouseEvent, track: Track) => {
+    beginOpen(e);
     setContextMenu({ visible: true, x: e.clientX, y: e.clientY, track });
   };
 
   const openPlaylistMenu = (e: React.MouseEvent, playlistId: string) => {
-    e.preventDefault();
+    beginOpen(e);
     setPlaylistContextMenu({ visible: true, x: e.clientX, y: e.clientY, playlistId });
   };
 
   const openLibraryMenu = (e: React.MouseEvent, source: LibrarySyncSource) => {
-    e.preventDefault();
+    beginOpen(e);
     setLibraryContextMenu({ visible: true, x: e.clientX, y: e.clientY, source });
   };
 
   const openAlbumMenu = (e: React.MouseEvent, album: string, track: Track | null) => {
-    e.preventDefault();
+    beginOpen(e);
     setAlbumContextMenu({ visible: true, x: e.clientX, y: e.clientY, album, track });
   };
 
   const openArtistMenu = (e: React.MouseEvent, artist: string, track: Track | null) => {
-    e.preventDefault();
+    beginOpen(e);
     setArtistContextMenu({ visible: true, x: e.clientX, y: e.clientY, artist, track });
   };
 
