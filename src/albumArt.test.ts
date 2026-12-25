@@ -51,11 +51,17 @@ describe("useNowPlayingArtwork", () => {
         await waitFor(() => expect(result.current).toBe("data:image/jpeg;base64,EMBEDDED"));
     });
 
-    it("does not hit the online fallback while the track is merely armed (online=false)", async () => {
+    it("shows a cover found earlier, without going online, while the track is merely armed (online=false)", async () => {
+        invoke.mockImplementation(async (cmd: string) => (cmd === "fetch_album_art" ? "data:cached" : null));
         const { result } = renderHook(() => useNowPlayingArtwork(track(), false));
-        await waitFor(() => expect(invoke).toHaveBeenCalledWith("get_track_artwork", { path: "/m/a.mp3" }));
-        expect(result.current).toBeNull();
-        expect(invoke).not.toHaveBeenCalledWith("fetch_album_art", expect.anything());
+        await waitFor(() => expect(result.current).toBe("data:cached"));
+        expect(invoke).toHaveBeenCalledWith("fetch_album_art", { artist: "Artist A", album: "Album A", cachedOnly: true });
+        expect(invoke).not.toHaveBeenCalledWith("fetch_album_art", expect.objectContaining({ cachedOnly: false }));
+    });
+
+    it("never searches online for a folder name", async () => {
+        renderHook(() => useNowPlayingArtwork(track({ album: undefined, file_path: "/m/Folder/a.mp3" }), true));
+        await waitFor(() => expect(invoke).toHaveBeenCalledWith("fetch_album_art", { artist: "Artist A", album: "Folder", cachedOnly: true }));
     });
 
     it("falls back to the online lookup once the track is actually loaded (online=true)", async () => {
@@ -64,7 +70,7 @@ describe("useNowPlayingArtwork", () => {
         );
         const { result } = renderHook(() => useNowPlayingArtwork(track(), true));
         await waitFor(() => expect(result.current).toBe("data:image/jpeg;base64,ITUNES"));
-        expect(invoke).toHaveBeenCalledWith("fetch_album_art", { artist: "Artist A", album: "Album A" });
+        expect(invoke).toHaveBeenCalledWith("fetch_album_art", { artist: "Artist A", album: "Album A", cachedOnly: false });
     });
 
     it("clears the previous track's cover immediately when the track changes", async () => {
@@ -228,7 +234,7 @@ describe("an album with several artists", () => {
         renderHook(() => useAlbumThumb(two));
         const { result } = renderHook(() => useNowPlayingArtwork(one, false));
         await waitFor(() => expect(result.current).toBe("data:online"));
-        expect(calls("fetch_album_art")).toEqual([{ artist: "", album: "OST" }]);
+        expect(calls("fetch_album_art")).toEqual([{ artist: "", album: "OST", cachedOnly: true }]);
         expect(calls("ensure_album_art")).toHaveLength(1);
     });
 

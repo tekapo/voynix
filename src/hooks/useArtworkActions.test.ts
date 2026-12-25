@@ -350,7 +350,15 @@ describe("album cover overrides", () => {
     const { result } = setup();
     await act(() => result.current.handleResetAlbumCover(track()));
     expect(db.setAlbumCovers).toHaveBeenCalledWith(REFS, null);
+    expect(invoke).toHaveBeenCalledWith("reset_album_art", { albums: REFS });
     expect(albumArt.invalidateAlbumArt).toHaveBeenCalledTimes(1);
+  });
+
+  it("also resets the shared online cover of an album with several artists", async () => {
+    albumArt.isCompilationTrack.mockReturnValue(true);
+    const { result } = setup();
+    await act(() => result.current.handleResetAlbumCover(track()));
+    expect(invoke).toHaveBeenCalledWith("reset_album_art", { albums: [...REFS, { artist: "", album: "Album" }] });
   });
 
   it("reports a failed reset", async () => {

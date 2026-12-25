@@ -8,6 +8,9 @@ interface AlbumCoverDao {
     @Query("SELECT image_data_uri FROM album_covers WHERE artist = :artist AND album = :album")
     suspend fun getImageDataUri(artist: String, album: String): String?
 
+    @Query("SELECT updated_at FROM album_covers WHERE artist = :artist AND album = :album")
+    suspend fun getUpdatedAt(artist: String, album: String): Long?
+
     // LWW upsert — matches applyAlbumCovers's guard in db.ts
     // (`WHERE excluded.updated_at > album_covers.updated_at`).
     @Query(

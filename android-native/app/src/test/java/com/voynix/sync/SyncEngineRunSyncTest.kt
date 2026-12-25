@@ -313,4 +313,23 @@ class SyncEngineRunSyncTest {
         engine.runSync(peer)
         assertTrue(db.playlistDao().getMirrorPlaylists().isEmpty())
     }
+
+    @Test
+    fun `a cover reset on the Mac drops the copy cached here, once`() = runTest {
+        val dir = File(context.cacheDir, "album_art").apply { mkdirs() }
+        val reset = File(dir, "${albumArtCacheKey("Artist", "Album")}.jpg").apply { writeText("old") }
+        val other = File(dir, "${albumArtCacheKey("Artist", "Other")}.jpg").apply { writeText("keep") }
+        manifest = manifest.copy(albumCovers = listOf(
+            AlbumCoverDto("artist", "album", null, 100L),
+            AlbumCoverDto("artist", "other", "data:image/jpeg;base64,AAAA", 100L),
+        ))
+        engine.runSync(peer)
+        assertFalse(reset.exists())
+        assertTrue(other.exists())
+
+        // A cover the Mac resolved since then isn't thrown away by the same reset again.
+        reset.writeText("new")
+        engine.runSync(peer)
+        assertTrue(reset.exists())
+    }
 }

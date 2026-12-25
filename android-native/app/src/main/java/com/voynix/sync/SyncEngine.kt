@@ -239,10 +239,18 @@ class SyncEngine(
     }
 
     /** LWW merge of the manifest's per-album cover overrides — mirrors db.ts's applyAlbumCovers. */
-    private suspend fun applyAlbumCovers(covers: List<AlbumCoverDto>) = db.withTransaction {
-        for (c in covers) {
-            db.albumCoverDao().upsertIfNewer(c.artist, c.album, c.imageDataUri, c.updatedAt)
+    private suspend fun applyAlbumCovers(covers: List<AlbumCoverDto>) {
+        val reset = mutableListOf<AlbumCoverDto>()
+        db.withTransaction {
+            for (c in covers) {
+                val known = db.albumCoverDao().getUpdatedAt(c.artist, c.album)
+                if (c.imageDataUri == null && (known == null || c.updatedAt > known)) reset.add(c)
+                db.albumCoverDao().upsertIfNewer(c.artist, c.album, c.imageDataUri, c.updatedAt)
+            }
         }
+        // A reset also drops the cover the Mac had found by itself, so the copy
+        // cached here must go; fetchAlbumArt keeps a file it already has.
+        for (c in reset) File(albumArtDir, "${albumArtCacheKey(c.artist, c.album)}.jpg").delete()
     }
 
     /** LWW merge of the manifest's per-artist image overrides — mirrors db.ts's applyArtistCovers. */

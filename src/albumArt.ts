@@ -234,12 +234,15 @@ async function resolveFullUncached(track: Track, online: boolean): Promise<strin
     }
     // A compilation's thumbnail already goes online, so the player matches it
     // without waiting for playback.
-    if (compilation ? !(await fetchOnline(compilation)) : !online || isFolderAlbum(track)) return null;
+    if (compilation && !(await fetchOnline(compilation))) return null;
     try {
         const source = compilation
             ? { artist: COMPILATION_ARTIST, album: compilation.album }
             : { artist: track.artist ?? "", album: effectiveAlbum(track) ?? "" };
-        return (await invoke<string | null>("fetch_album_art", source)) ?? null;
+        // What an earlier lookup found shows at once, as in the lists; only a
+        // loaded track with a real album name starts a new one.
+        const cachedOnly = !!compilation || !online || isFolderAlbum(track);
+        return (await invoke<string | null>("fetch_album_art", { ...source, cachedOnly })) ?? null;
     } catch {
         return null;
     }

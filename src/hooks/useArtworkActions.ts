@@ -237,7 +237,11 @@ export function useArtworkActions({ setError, refreshPlaylists, patchCurrentTrac
 
   const handleResetAlbumCover = async (track: Track) => {
     try {
-      await setAlbumCovers(albumCoverRefs(track), null);
+      const refs = albumCoverRefs(track);
+      await setAlbumCovers(refs, null);
+      // Also forget what was found online, or a wrong match would just come back.
+      const shared = isCompilationTrack(track) ? [{ artist: COMPILATION_ARTIST, album: effectiveAlbum(track) ?? "" }] : [];
+      await invoke("reset_album_art", { albums: [...refs, ...shared] });
       invalidateAlbumArt();
     } catch (err) {
       console.error("Failed to reset album cover:", err);

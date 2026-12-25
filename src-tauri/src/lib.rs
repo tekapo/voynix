@@ -336,6 +336,7 @@ pub fn run() {
             metadata::fetch_lyrics,
             metadata::get_album_thumb,
             metadata::clear_album_thumb_cache,
+            metadata::reset_album_art,
             metadata::prewarm_album_thumbs,
             metadata::cancel_thumb_prewarm,
             metadata::read_image_as_data_uri,

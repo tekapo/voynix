@@ -10,6 +10,10 @@ android-native/app/build.gradle.kts in one go.
 **Rule**: when you bump the version, add one entry at the top of this file
 (`## <version> — <YYYY-MM-DD>` followed by 1–3 bullets), written in English, and commit it together with the bump.
 
+## 0.46.1 — 2026-12-25
+- "Reset Album Cover" now also removes the cover Voynix found online by itself, and doesn't fetch it again. The reset reaches Android on the next sync (update both devices).
+- Mac: the player shows an album's downloaded cover before playback starts, matching the album list.
+
 ## 0.46.0 — 2026-12-25
 - Mac: albums with several artists, such as soundtracks, are now shown and played as one album in track order, with one shared cover. Tracks count as one album when they share its name and either the folder or the album artist.
 - Mac: saving an album's Get Info only writes the fields you changed. It used to overwrite every song's artist and album with the first song's. If some files fail, the dialog stays open with the error and their cover is kept.
