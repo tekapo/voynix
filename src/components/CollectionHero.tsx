@@ -1,6 +1,8 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Track } from '../types';
+import { albumCoverId, useAlbumArtVersion } from '../albumArt';
+import { albumArtistLabel, groupAlbums } from '../albumGroup';
 import { albumOf } from '../albumName';
 import { artistOf } from '../names';
 import { Icon } from './Icon';
@@ -31,12 +33,12 @@ interface CollectionHeroProps {
 const COVER_CANDIDATES = 24;
 const THUMB_SIZE = 256;
 
-/** Up to `max` tracks, each from a different (artist, album), in list order. */
+/** Up to `max` tracks, each with a different album cover, in list order. */
 function pickCoverTracks(tracks: Track[], max: number): Track[] {
     const seen = new Set<string>();
     const picked: Track[] = [];
     for (const track of tracks.slice(0, COVER_CANDIDATES)) {
-        const key = `${artistOf(track)}␟${albumOf(track)}`;
+        const key = albumCoverId(track);
         if (seen.has(key)) continue;
         seen.add(key);
         picked.push(track);
@@ -53,13 +55,16 @@ function pickCoverTracks(tracks: Track[], max: number): Track[] {
 const CollectionHeroInner: React.FC<CollectionHeroProps> = ({ kind, title, tracks, onPlay, onShuffle, showShuffle = true, onAddTracks, favorite = false, onToggleFavorite }) => {
     const { t } = useTranslation();
     const empty = tracks.length === 0;
-    const tiles = useMemo(() => pickCoverTracks(tracks, kind === 'album' ? 1 : 4), [tracks, kind]);
+    const artVersion = useAlbumArtVersion();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- albumCoverId reads what artVersion tracks
+    const tiles = useMemo(() => pickCoverTracks(tracks, kind === 'album' ? 1 : 4), [tracks, kind, artVersion]);
 
     const label = kind === 'playlist' ? t('common.playlist') : kind === 'album' ? t('trackList.album') : t('trackList.artist');
 
     let meta = collectionMeta(tracks, t);
     if (kind === 'album' && !empty) {
-        meta = `${artistOf(tracks[0])} · ${meta}`;
+        // Several unrelated albums can share the name; credit the first, whose cover this is.
+        meta = `${albumArtistLabel(groupAlbums(tracks)[0], t)} · ${meta}`;
     } else if (kind === 'artist') {
         const albumCount = new Set(tracks.map(albumOf)).size;
         meta = `${t('libraryColumns.albumsCount', { count: albumCount })} · ${meta}`;

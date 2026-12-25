@@ -15,22 +15,22 @@ function splitPath(path: string): string[] {
     return path.split(/[/\\]/).filter((s) => s.length > 0);
 }
 
-/** The folder name to use as a fallback album, or `null` if `path` doesn't
+/** The path of the folder holding `path`'s album, or `null` if `path` doesn't
  *  have a usable parent folder (e.g. a bare filename). Skips one level up
  *  when the immediate parent is a disc-numbering folder, so a multi-disc
  *  album split into `Disc 1/`, `Disc 2/` subfolders doesn't fragment into
  *  separate "albums". */
-function folderAlbumFromPath(path: string): string | null {
+export function albumFolder(path: string): string | null {
     const parts = splitPath(path);
     // Drop the filename itself, keeping just the containing folders.
     parts.pop();
-    if (parts.length === 0) return null;
+    if (parts.length >= 2 && DISC_FOLDER_RE.test(parts[parts.length - 1].trim())) parts.pop();
+    return parts.length > 0 ? parts.join("/") : null;
+}
 
-    let name = parts[parts.length - 1];
-    if (DISC_FOLDER_RE.test(name.trim()) && parts.length >= 2) {
-        name = parts[parts.length - 2];
-    }
-    return name.trim() || null;
+/** The folder name to use as a fallback album (see `albumFolder`). */
+function folderAlbumFromPath(path: string): string | null {
+    return albumFolder(path)?.split("/").pop()?.trim() || null;
 }
 
 /** The album to treat `track` as belonging to: its own tag when present,

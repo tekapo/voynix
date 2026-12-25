@@ -10,9 +10,9 @@
 // matching the wrong panel.
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import { resetAppTestMocks } from "./test/renderApp";
+import { invoke, resetAppTestMocks } from "./test/renderApp";
 import { seedLibrary } from "./test/seedLibrary";
-import { _resetInitForTests, createPlaylist, createSmartPlaylist, getAllTracks, getFavoriteAlbums, initDb, setAlbumFavorite } from "./db";
+import { _resetInitForTests, addTracksToPlaylist, createPlaylist, createSmartPlaylist, getAllTracks, getFavoriteAlbums, initDb, setAlbumFavorite } from "./db";
 import { DEFAULT_SMART_RULES } from "./smartPlaylist";
 
 import App from "./App";
@@ -467,5 +467,109 @@ describe("search and sort", () => {
         fireEvent.click(screen.getByText("All Songs"));
         await within(trackList()).findByText("Episode 1");
         expect(findTitleCell()).toHaveAttribute("aria-sort", "none");
+    });
+});
+
+describe("an album with several artists", () => {
+    const song = (id: string, title: string, artist: string, track_no: number) => ({
+        id, title, artist, album: "OST", track_no, disc_no: 1, duration: 180,
+        file_path: `/music/OST/${id}.mp3`, file_name: `${id}.mp3`,
+        track_key: id, content_hash: `hash-${id}`, kind: "music" as const, extra_tags_read: 1,
+    });
+
+    async function openSoundtrack() {
+        await seedLibrary();
+        const pl = await createPlaylist("Soundtracks", "folder");
+        await addTracksToPlaylist(pl.id, [song("s1", "Closing", "Artist A", 2), song("s2", "Opening", "Artist Z", 1)]);
+        render(<App />);
+        await screen.findAllByText("Aurora"); // also in the queue and the player by now
+        fireEvent.click(screen.getByText("Albums"));
+        fireEvent.click(await within(libraryGrid()).findByText("OST"));
+        await within(trackList()).findByText("Opening");
+    }
+
+    it("lists the songs in track order under a shared artist label", async () => {
+        await openSoundtrack();
+        const text = trackList().textContent!;
+        expect(text.indexOf("Opening")).toBeLessThan(text.indexOf("Closing"));
+        expect(document.querySelector(".collection-hero-meta")).toHaveTextContent(/^Various Artists · /);
+    });
+
+    it("plays on in track order", async () => {
+        await openSoundtrack();
+        const playing = () => document.querySelector(".player-bar")!;
+        fireEvent.click(screen.getByRole("button", { name: "Play OST" }));
+        await waitFor(() => expect(playing()).toHaveTextContent("Opening"));
+        fireEvent.click(screen.getByRole("button", { name: "Next" }));
+        await waitFor(() => expect(playing()).toHaveTextContent("Closing"));
+    });
+});
+
+describe("Get Info on one of two unrelated albums with the same name", () => {
+    it("covers only the album it was opened on", async () => {
+        const song = (id: string, artist: string) => ({
+            id, title: `Song ${id}`, artist, album: "Greatest Hits", track_no: 1, disc_no: 1, duration: 180,
+            file_path: `/music/${artist}/Hits/${id}.mp3`, file_name: `${id}.mp3`,
+            track_key: id, content_hash: `hash-${id}`, kind: "music" as const, extra_tags_read: 1,
+        });
+        const pl = await createPlaylist("Hits", "folder");
+        await addTracksToPlaylist(pl.id, [song("a", "Ann"), song("b", "Bob")]);
+        render(<App />);
+        await screen.findAllByText("Song a");
+        fireEvent.click(screen.getByText("Albums"));
+        fireEvent.click(screen.getByRole("button", { name: "List view" }));
+        const columns = await waitFor(() => {
+            const el = document.querySelector<HTMLElement>(".library-columns");
+            if (!el) throw new Error("list layout not shown yet");
+            return el;
+        });
+        fireEvent.click(within(columns).getByText("Greatest Hits"));
+        await within(columns).findByText("Song b");
+
+        fireEvent.click(within(columns).getAllByRole("button", { name: "More options for Greatest Hits" })[1]);
+        fireEvent.click(await screen.findByText("Get Info…"));
+        const dialog = await screen.findByRole("dialog");
+        expect(within(dialog).getByLabelText("Artist")).toHaveValue("Bob");
+        expect(within(dialog).getByText("1 track")).toBeInTheDocument();
+    });
+});
+
+describe("a partly failed album rename", () => {
+    it("keeps the dialog open on the whole album, with the error", async () => {
+        const song = (id: string, artist: string, track_no: number) => ({
+            id, title: `Song ${id}`, artist, album: "OST", track_no, disc_no: 1, duration: 180,
+            file_path: `/music/OST/${id}.mp3`, file_name: `${id}.mp3`,
+            track_key: id, content_hash: `hash-${id}`, kind: "music" as const, extra_tags_read: 1,
+        });
+        const pl = await createPlaylist("OST list", "folder");
+        await addTracksToPlaylist(pl.id, [song("a", "Ann", 1), song("b", "Bob", 2), song("c", "Cid", 3)]);
+        invoke.mockImplementation(async (cmd: string, args?: unknown) => {
+            if (cmd !== "write_track_tags") return null;
+            const { path } = args as { path: string };
+            if (path.endsWith("b.mp3")) throw new Error("locked");
+            return { track_key: `new-${path}`, content_hash: `new-${path}` };
+        });
+        render(<App />);
+        await screen.findAllByText("Song a");
+        fireEvent.click(screen.getByText("Albums"));
+        fireEvent.click(screen.getByRole("button", { name: "List view" }));
+        const columns = await waitFor(() => {
+            const el = document.querySelector<HTMLElement>(".library-columns");
+            if (!el) throw new Error("list layout not shown yet");
+            return el;
+        });
+        fireEvent.click(within(columns).getByText("OST"));
+        await within(columns).findByText("Song b");
+        fireEvent.click(within(columns).getByRole("button", { name: "More options for OST" }));
+        fireEvent.click(await screen.findByText("Get Info…"));
+        const dialog = await screen.findByRole("dialog");
+        fireEvent.change(within(dialog).getByLabelText("Album"), { target: { value: "New" } });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+        await within(dialog).findByText(/1\/3 files failed/);
+        await new Promise(r => setTimeout(r, 50)); // let the library reload settle
+        expect(within(screen.getByRole("dialog")).getByText(/1\/3 files failed/)).toBeInTheDocument();
+        expect(within(screen.getByRole("dialog")).getByText("3 tracks")).toBeInTheDocument();
+        expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" })).toBeEnabled();
     });
 });

@@ -3,7 +3,8 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { useRef, useState } from "react";
 import i18n from "../i18n";
 import { albumOf, isFolderAlbum } from "../albumName";
-import { invalidateAlbumArt } from "../albumArt";
+import { COMPILATION_ARTIST, invalidateAlbumArt } from "../albumArt";
+import { groupAlbums, sharesCover } from "../albumGroup";
 import { buildAlbumReps, ensureAlbumArts } from "../lib/ensureAlbumArts";
 import { useTauriEvent } from "./useTauriEvent";
 import {
@@ -23,7 +24,7 @@ import {
   setPlaylistTrackOrder,
 } from "../db";
 import { restoreManualOrder } from "../playlistOrder";
-import { Playlist, ScanFolder, ScanResult, TrackKind, ViewMode } from "../types";
+import { Playlist, ScanFolder, ScanResult, Track, TrackKind, ViewMode } from "../types";
 
 interface UseScanFoldersParams {
   playlists: Playlist[];
@@ -69,9 +70,21 @@ export function useScanFolders({
   // track has no album tag, see albumName.ts) — is enough to resolve a cover.
   // Deliberately not awaited by callers: it's a nice-to-have that shouldn't
   // hold up the scan's own success/error handling.
-  async function prewarmForTracks(tracks: { artist?: string; album?: string; file_path: string }[]) {
-    const reps = buildAlbumReps(tracks, (t) => {
+  async function prewarmForTracks(tracks: Track[]) {
+    // An album with several artists gets one shared cover (see albumArt.ts).
+    const groups = groupAlbums(tracks);
+    const groupOf = new Map(groups.filter(sharesCover).flatMap(g => g.tracks.map(t => [t.file_path, g] as const)));
+    // In album order, so the cover is taken from the same file albumArt.ts picks.
+    const reps = buildAlbumReps(groups.flatMap(g => g.tracks), (t) => {
       const album = albumOf(t);
+      const group = groupOf.get(t.file_path);
+      if (group) {
+        return {
+          key: `${COMPILATION_ARTIST}␟${group.tracks[0].file_path}`,
+          artist: COMPILATION_ARTIST, album,
+          lookupOnline: true,
+        };
+      }
       return {
         key: `${t.artist ?? ""}␟${album}`,
         artist: t.artist ?? "", album,

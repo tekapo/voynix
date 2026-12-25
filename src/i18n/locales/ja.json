@@ -1,6 +1,7 @@
 {
   "common": {
     "unknownArtist": "不明なアーティスト",
+    "variousArtists": "さまざまなアーティスト",
     "playlist": "プレイリスト",
     "cancel": "キャンセル",
     "save": "保存",
@@ -111,7 +112,7 @@
     "getInfo": "情報を見る…",
     "addToQueue": "キューに追加",
     "showInFinder": "Finderで表示",
-    "setArtwork": "アートワークを設定",
+    "setArtwork": "曲ファイルに画像を埋め込む…",
     "findAlbumCover": "アルバムカバーを検索…",
     "setAlbumCover": "アルバムカバーを設定…",
     "resetAlbumCover": "アルバムカバーをリセット",
@@ -334,7 +335,7 @@
     "resetOrderFailed": "並び順のリセットに失敗しました: {{error}}",
     "reorderFailed": "並べ替えに失敗しました: {{error}}",
     "showInFinderFailed": "Finderでの表示に失敗しました: {{error}}",
-    "setArtworkFailed": "アートワークの設定に失敗しました: {{error}}",
+    "setArtworkFailed": "曲ファイルへの画像の埋め込みに失敗しました: {{error}}",
     "albumFavoriteFailed": "アルバムのお気に入りを変更できませんでした: {{error}}",
     "addAlbumToPlaylistFailed": "アルバムのプレイリストへの追加に失敗しました",
     "setAlbumCoverFailed": "アルバムカバーの設定に失敗しました: {{error}}",

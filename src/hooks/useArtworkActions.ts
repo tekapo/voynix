@@ -2,19 +2,20 @@ import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { invalidateAlbumArt } from "../albumArt";
+import { albumCoverRefs, COMPILATION_ARTIST, invalidateAlbumArt, isCompilationTrack } from "../albumArt";
 import { albumOf, effectiveAlbum } from "../albumName";
 import { invalidateArtistArt } from "../artistArt";
 import type { AlbumTagFields } from "../components/AlbumInfoModal";
 import type { TrackTagFields } from "../components/TrackInfoModal";
 import {
-  getAlbumCover,
   getArtistCoverKeys,
+  getLatestAlbumCover,
   moveAlbumFavorite,
-  setAlbumCover,
+  setAlbumCovers,
   setArtistCover,
   updateTrackTags,
 } from "../db";
+import type { AlbumCoverRef } from "../db/covers";
 import { UNKNOWN_ARTIST } from "../names";
 import { pool } from "../sync";
 import type { Track } from "../types";
@@ -25,6 +26,16 @@ interface Params {
   patchCurrentTrackIfId: (id: string, patch: Partial<Track>) => void;
   /** Every artist in the library (the bulk image fetch targets these). */
   artists: string[];
+  allTracks: Track[];
+}
+
+/** Normalized like the cover table's own key (see albumCoverKey). */
+const coverRefKey = ({ artist, album }: AlbumCoverRef) => JSON.stringify([artist, album].map(v => v.trim().toLowerCase()));
+
+/** The different (artist, album) pairs among `tracks`, as cover keys. */
+function distinctCoverRefs(tracks: Pick<Track, "artist" | "album" | "file_path">[]): AlbumCoverRef[] {
+  const refs = tracks.map(t => ({ artist: t.artist ?? "", album: effectiveAlbum(t) ?? "" }));
+  return [...new Map(refs.map(r => [JSON.stringify(r), r])).values()];
 }
 
 export type ArtistImageFetchProgress = { done: number; total: number; found: number };
@@ -36,7 +47,7 @@ export type ArtistImageFetchProgress = { done: number; total: number; found: num
  * "Fetch Missing Artist Images" job. Pure move out of App.tsx — behaviour is
  * unchanged.
  */
-export function useArtworkActions({ setError, refreshPlaylists, patchCurrentTrackIfId, artists }: Params) {
+export function useArtworkActions({ setError, refreshPlaylists, patchCurrentTrackIfId, artists, allTracks }: Params) {
   const { t } = useTranslation();
 
   // Bulk "Fetch Missing Artist Images" (Settings > Library). Cancel is a flag
@@ -68,6 +79,9 @@ export function useArtworkActions({ setError, refreshPlaylists, patchCurrentTrac
         // thumbnail (keyed by artist/album, not by content) would otherwise
         // keep showing the old image in the album grid.
         await invoke("clear_album_thumb_cache", { artist: track.artist ?? "", album: effectiveAlbum(track) ?? "" });
+        if (isCompilationTrack(track)) {
+          await invoke("clear_album_thumb_cache", { artist: COMPILATION_ARTIST, album: effectiveAlbum(track) ?? "" });
+        }
         invalidateAlbumArt();
       }
     } catch (err) {
@@ -123,20 +137,19 @@ export function useArtworkActions({ setError, refreshPlaylists, patchCurrentTrac
     onProgress: (done: number, total: number) => void
   ) => {
     if (tracks.length === 0) return;
-    const oldArtist = tracks[0].artist ?? "";
-    // The cover/thumb cache is keyed by the *effective* album (folder-derived
-    // when untagged, see albumName.ts), not the raw blank tag, so the carry-
-    // over/cache-clear below must look it up under that same key.
-    const oldAlbum = effectiveAlbum(tracks[0]) ?? "";
+    const retagged = (t: Track) => ({
+      artist: fields.artist ?? t.artist, album: fields.album ?? t.album, file_path: t.file_path,
+    });
 
     let done = 0;
+    const saved = new Set<Track>();
     const failures: string[] = [];
     await pool(tracks, 3, async (t) => {
       try {
         const edit = {
           title: t.title,
-          artist: fields.artist,
-          album: fields.album,
+          artist: fields.artist ?? t.artist ?? "",
+          album: fields.album ?? t.album ?? "",
           disc_no: t.disc_no ?? null,
           track_no: t.track_no ?? null,
           genre: fields.genre,
@@ -146,6 +159,7 @@ export function useArtworkActions({ setError, refreshPlaylists, patchCurrentTrac
           edit,
         });
         await updateTrackTags(t.id, t.track_key, edit, identity.track_key, identity.content_hash);
+        saved.add(t);
       } catch (err) {
         console.error(`Failed to update tags for ${t.file_path}:`, err);
         failures.push(t.file_name);
@@ -155,31 +169,33 @@ export function useArtworkActions({ setError, refreshPlaylists, patchCurrentTrac
       }
     });
 
-    // Carry the album cover override over to the new (artist, album) key so
-    // a rename doesn't silently drop it (see setAlbumCover's cache-key note).
-    // Computed the same way the cache itself is keyed (effectiveAlbum, not
-    // the raw tag) so leaving an already-untagged album's field blank isn't
-    // mistaken for a rename (its folder-derived key doesn't actually change).
-    const newAlbumKey = effectiveAlbum({ album: fields.album, file_path: tracks[0].file_path }) ?? "";
-    const renamed = fields.artist !== oldArtist || newAlbumKey !== oldAlbum;
-    if (renamed) {
-      const cover = await getAlbumCover(oldArtist, oldAlbum);
+    // Carry the album cover override over to the new keys so a rename doesn't
+    // silently drop it. By the *effective* album (folder-derived when untagged,
+    // see albumName.ts), as the caches are keyed: leaving an untagged album's
+    // field blank isn't a rename. Files that failed keep their cover.
+    const savedTracks = tracks.filter(t => saved.has(t));
+    const oldRefs = distinctCoverRefs(savedTracks);
+    const newRefs = distinctCoverRefs(savedTracks.map(retagged));
+    if (JSON.stringify(oldRefs) !== JSON.stringify(newRefs)) {
+      const cover = await getLatestAlbumCover(distinctCoverRefs(tracks));
       if (cover) {
-        await setAlbumCover(fields.artist, newAlbumKey, cover);
-        await setAlbumCover(oldArtist, oldAlbum, null);
+        await setAlbumCovers(newRefs, cover);
+        const inUse = new Set([...newRefs, ...distinctCoverRefs(tracks.filter(t => !saved.has(t)))].map(coverRefKey));
+        const unused = oldRefs.filter(ref => !inUse.has(coverRefKey(ref)));
+        if (unused.length > 0) await setAlbumCovers(unused, null);
       }
-      await invoke("clear_album_thumb_cache", { artist: oldArtist, album: oldAlbum });
-      await invoke("clear_album_thumb_cache", { artist: fields.artist, album: newAlbumKey });
+      const shared = [oldRefs[0], newRefs[0]].map(({ album }) => ({ artist: COMPILATION_ARTIST, album }));
+      for (const ref of [...oldRefs, ...newRefs, ...shared]) await invoke("clear_album_thumb_cache", { ...ref });
       invalidateAlbumArt();
     }
-    // The favorite mark follows a rename too, unless no file took the new name;
-    // files that failed still sit under the old one, so it keeps its mark then.
-    if (failures.length < tracks.length) {
-      await moveAlbumFavorite(
-        albumOf(tracks[0]),
-        albumOf({ album: fields.album, file_path: tracks[0].file_path }),
-        failures.length > 0,
-      );
+    // The favorite mark follows a rename too, and stays on the old name as well
+    // while anything (a file that failed, an unrelated album) still has it.
+    // By name, as a retry after a partial failure finds some already renamed.
+    const savedIds = new Set(savedTracks.map(t => t.id));
+    const newNames = new Map(savedTracks.map(t => [albumOf(t), albumOf(retagged(t))]));
+    for (const [oldName, newName] of newNames) {
+      const stillUsed = [...tracks, ...allTracks].some(t => !savedIds.has(t.id) && albumOf(t) === oldName);
+      await moveAlbumFavorite(oldName, newName, stillUsed);
     }
     await refreshPlaylists();
 
@@ -191,13 +207,11 @@ export function useArtworkActions({ setError, refreshPlaylists, patchCurrentTrac
   };
 
   // Non-destructive per-album override: unlike handleSetArtwork, this never
-  // touches a music file's own tags, applies to every track sharing the same
-  // (artist, album) pair — NOT album name alone, so a different artist's
-  // same-titled (or also-untagged) album is unaffected — and syncs to paired
-  // devices via SyncSnapshot.album_covers.
+  // touches a music file's own tags. It applies to the whole album (every one
+  // of its artists, see albumCoverRefs) — NOT to the album name alone, so an
+  // unrelated same-titled album is unaffected — and syncs to paired devices
+  // via SyncSnapshot.album_covers.
   const handleSetAlbumCover = async (track: Track) => {
-    const artist = track.artist ?? "";
-    const album = effectiveAlbum(track) ?? "";
     try {
       const selected = await open({
         multiple: false,
@@ -206,7 +220,7 @@ export function useArtworkActions({ setError, refreshPlaylists, patchCurrentTrac
       });
       if (selected && typeof selected === "string") {
         const dataUri = await invoke<string>("read_image_as_data_uri", { imagePath: selected });
-        await setAlbumCover(artist, album, dataUri);
+        await setAlbumCovers(albumCoverRefs(track), dataUri);
         invalidateAlbumArt();
       }
     } catch (err) {
@@ -217,15 +231,13 @@ export function useArtworkActions({ setError, refreshPlaylists, patchCurrentTrac
 
   const applyAlbumCoverUrl = async (track: Track, imageUrl: string) => {
     const dataUri = await invoke<string>("fetch_image_as_data_uri", { url: imageUrl });
-    await setAlbumCover(track.artist ?? "", effectiveAlbum(track) ?? "", dataUri);
+    await setAlbumCovers(albumCoverRefs(track), dataUri);
     invalidateAlbumArt();
   };
 
   const handleResetAlbumCover = async (track: Track) => {
-    const artist = track.artist ?? "";
-    const album = effectiveAlbum(track) ?? "";
     try {
-      await setAlbumCover(artist, album, null);
+      await setAlbumCovers(albumCoverRefs(track), null);
       invalidateAlbumArt();
     } catch (err) {
       console.error("Failed to reset album cover:", err);

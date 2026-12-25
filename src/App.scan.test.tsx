@@ -169,6 +169,30 @@ describe("Add Music Folder", () => {
     });
 });
 
+describe("scanning an album with several artists", () => {
+    it("resolves one cover for the album, by its name alone and from its first track, whatever order the files came in", async () => {
+        open.mockResolvedValueOnce("/music/new-folder");
+        invoke.mockImplementation(async (cmd: string) => cmd === "scan_music_dir"
+            ? scanResult([
+                scanTrack({ id: "t-2", track_no: 2, title: "Two", artist: "Band B", album: "OST", file_path: "/music/new-folder/2.mp3", file_name: "2.mp3" }),
+                scanTrack({ id: "t-1", track_no: 1, title: "One", artist: "Band A", album: "OST", file_path: "/music/new-folder/1.mp3", file_name: "1.mp3" }),
+            ])
+            : null);
+        await seedLibrary();
+        render(<App />);
+        await screen.findByText("Aurora");
+        clickAddMusicFolder();
+        await waitFor(() => expect(invoke).toHaveBeenCalledWith("ensure_album_art", expect.anything()));
+        // Showing the album may look its cover up as well (see albumArt.ts).
+        await waitFor(() => expect(invoke).toHaveBeenCalledWith("ensure_album_art", {
+            artist: "", album: "OST", path: "/music/new-folder/1.mp3", extraPaths: ["/music/new-folder/2.mp3"], lookupOnline: true,
+        }));
+        expect(invoke).toHaveBeenCalledWith("prewarm_album_thumbs", { items: [{ artist: "", album: "OST", path: "/music/new-folder/1.mp3" }] });
+        const calls = invoke.mock.calls.filter(([cmd]) => cmd === "ensure_album_art").map(([, args]) => args);
+        expect(calls.every(args => (args as { artist: string }).artist === "")).toBe(true);
+    });
+});
+
 describe("Rescan", () => {
     it("a single folder rescan replaces that playlist's tracks with the fresh scan result", async () => {
         const seeded = await seedLibrary();
