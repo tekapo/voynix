@@ -4,7 +4,7 @@ import { Playlist, Track } from '../types';
 import { UNKNOWN_ARTIST } from '../names';
 import { useMenuPosition } from '../hooks/useMenuPosition';
 import { useMenuKeyboard } from '../hooks/useMenuKeyboard';
-import { MenuDivider } from './Menu';
+import { AddToPlaylistMenu, MenuDivider } from './Menu';
 
 interface ArtistContextMenuProps {
     visible: boolean;
@@ -47,8 +47,6 @@ export const ArtistContextMenu: React.FC<ArtistContextMenuProps> = ({
     const { ref, style } = useMenuPosition(visible, x, y);
     const menuProps = useMenuKeyboard(ref, visible, onClose);
     if (!visible) return null;
-    const customPlaylists = playlists.filter(p => p.type === 'custom');
-
     return (
         <div
             ref={ref}
@@ -71,6 +69,10 @@ export const ArtistContextMenu: React.FC<ArtistContextMenuProps> = ({
                     {t('contextMenu.addToQueue')}
                 </div>
             )}
+            <AddToPlaylistMenu playlists={playlists} disabled={!artist} onSelect={(id) => {
+                if (artist) onAddToPlaylist(id, artist);
+                onClose();
+            }} />
             <MenuDivider />
             <div role="menuitem" tabIndex={-1} className={`context-menu-item ${artist ? '' : 'disabled'}`} onClick={() => {
                 if (artist) onFindArtistImage(artist);
@@ -90,26 +92,6 @@ export const ArtistContextMenu: React.FC<ArtistContextMenuProps> = ({
             }}>
                 {t('artistMenu.resetArtistImage')}
             </div>
-            <MenuDivider />
-            <div className="context-menu-header">{t('contextMenu.addToPlaylist')}</div>
-            {customPlaylists.length > 0 ? (
-                customPlaylists.map(pl => (
-                    <div
-                        key={pl.id}
-                        role="menuitem"
-                        tabIndex={-1}
-                        className={`context-menu-item ${artist ? '' : 'disabled'}`}
-                        onClick={() => {
-                            if (artist) onAddToPlaylist(pl.id, artist);
-                            onClose();
-                        }}
-                    >
-                        {pl.name}
-                    </div>
-                ))
-            ) : (
-                <div role="menuitem" tabIndex={-1} className="context-menu-item disabled">{t('contextMenu.noCustomPlaylists')}</div>
-            )}
         </div>
     );
 };

@@ -32,10 +32,16 @@ export function useAudioPlayer({ currentTrack }: UseAudioPlayerParams) {
     clock.set(time);
   };
 
+  // What unmuting goes back to. Near-silent levels are ignored, so dragging the
+  // slider down to 0 doesn't make "unmute" inaudible.
+  const audibleVolumeRef = useRef(1);
   const handleVolumeChange = (vol: number) => {
+    if (vol >= 0.1) audibleVolumeRef.current = vol;
     setVolume(vol);
     engine.setVolume(vol);
   };
+
+  const toggleMute = () => handleVolumeChange(volume > 0 ? 0 : audibleVolumeRef.current);
 
   // ±10s skip. Reuses handleSeek so the native media session position updates too.
   const handleSkip = (delta: number) => {
@@ -54,6 +60,7 @@ export function useAudioPlayer({ currentTrack }: UseAudioPlayerParams) {
     clock,
     handleSeek,
     handleVolumeChange,
+    toggleMute,
     handleSkip,
   };
 }

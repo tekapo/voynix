@@ -17,6 +17,7 @@ const base = {
     orderPos: 2,
     onJump: () => {},
     onMove: () => {},
+    onDragMove: () => {},
     onRemove: () => {},
 };
 
@@ -64,5 +65,26 @@ describe("QueuePanel", () => {
         expect(onMove).toHaveBeenCalledWith(4, -1);
         fireEvent.click(within(r[3]).getByLabelText("Remove from queue"));
         expect(onRemove).toHaveBeenCalledWith(3);
+    });
+
+    it("drags an upcoming row onto another, but not onto a played one", () => {
+        const onDragMove = vi.fn();
+        render(<QueuePanel {...base} onDragMove={onDragMove} />);
+        const r = rows();
+        const dataTransfer = { effectAllowed: "", dropEffect: "" };
+        fireEvent.dragStart(r[4], { dataTransfer });
+        fireEvent.dragOver(r[3], { dataTransfer });
+        expect(r[3].className).toContain("drop-above");
+        fireEvent.drop(r[3], { dataTransfer });
+        expect(onDragMove).toHaveBeenCalledWith(4, 3);
+
+        fireEvent.dragStart(r[4], { dataTransfer });
+        fireEvent.drop(r[1], { dataTransfer });
+        expect(onDragMove).toHaveBeenCalledTimes(1);
+    });
+
+    it("renders nothing while closed", () => {
+        render(<QueuePanel {...base} open={false} />);
+        expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
     });
 });

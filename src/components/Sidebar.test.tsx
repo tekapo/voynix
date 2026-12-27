@@ -141,14 +141,14 @@ describe("Sidebar smart playlists", () => {
 describe("Sidebar keyboard access", () => {
     it("exposes library entries as buttons and marks the current view", () => {
         render(<Sidebar {...base} viewMode="favorites" />);
-        expect(screen.getByRole("button", { name: "Favorites" })).toHaveAttribute("aria-current", "page");
+        expect(screen.getByRole("button", { name: "Thumbs Up" })).toHaveAttribute("aria-current", "page");
         expect(screen.getByRole("button", { name: "All Songs" })).not.toHaveAttribute("aria-current");
     });
 
     it("opens a library entry with Enter and Space", () => {
         const onLibraryClick = vi.fn();
         render(<Sidebar {...base} onLibraryClick={onLibraryClick} />);
-        const entry = screen.getByRole("button", { name: "Favorites" });
+        const entry = screen.getByRole("button", { name: "Thumbs Up" });
         fireEvent.keyDown(entry, { key: "Enter" });
         fireEvent.keyDown(entry, { key: " " });
         expect(onLibraryClick).toHaveBeenCalledTimes(2);

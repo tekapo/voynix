@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { LibraryColumns } from "./LibraryColumns";
 import { Track } from "../types";
@@ -69,7 +69,7 @@ describe("LibraryColumns", () => {
         );
         expect(screen.getByRole("heading", { name: "Artist A" })).toBeInTheDocument();
         // 2 albums, 3 songs total.
-        expect(screen.getByText(/2 albums, 3 songs/)).toBeInTheDocument();
+        expect(screen.getByText(/2 albums · 3 songs/)).toBeInTheDocument();
 
         expect(screen.getByText("Album A")).toBeInTheDocument();
         // Album A: 180 + 210 = 390s = 6.5min, rounds to 7 min.
@@ -81,7 +81,7 @@ describe("LibraryColumns", () => {
         expect(screen.getByText("Song 3")).toBeInTheDocument();
     });
 
-    it("shows the artist name on each section when browsing Albums (not Artists)", () => {
+    it("heads an album with the same hero as the grid's album page, naming its artist", () => {
         const tracks = [track({ id: "t1", title: "Song 1", artist: "Artist A", album: "Album A" })];
         render(
             <LibraryColumns
@@ -92,11 +92,11 @@ describe("LibraryColumns", () => {
                 tracks={tracks}
             />
         );
-        // No top header for the Albums view — the album section itself carries the artist.
-        expect(screen.queryByRole("heading", { name: "Album A" })).not.toBeInTheDocument();
-        const rightPane = document.querySelector(".library-columns-right") as HTMLElement;
-        expect(within(rightPane).getByText("Album A")).toBeInTheDocument();
-        expect(within(rightPane).getByText("Artist A")).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Album A" })).toBeInTheDocument();
+        expect(screen.getByText(/^Artist A · 1 song/)).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Play Album A" })).toBeInTheDocument();
+        // The hero already names the album: no second header above the songs.
+        expect(document.querySelector(".album-section-header")).not.toBeInTheDocument();
     });
 
     it("fires onSelect when a left-pane row is clicked", () => {
@@ -152,9 +152,9 @@ describe("LibraryColumns", () => {
                 onShuffle={onShuffle}
             />
         );
-        fireEvent.click(screen.getByRole("button", { name: "Play" }));
+        fireEvent.click(screen.getByRole("button", { name: "Play Artist A" }));
         expect(onPlay).toHaveBeenCalledWith(tracks);
-        fireEvent.click(screen.getByRole("button", { name: "Shuffle" }));
+        fireEvent.click(screen.getByRole("button", { name: "Shuffle Artist A" }));
         expect(onShuffle).toHaveBeenCalledWith(tracks);
     });
 
@@ -186,17 +186,17 @@ describe("LibraryColumns", () => {
                 track({ id: "b", title: "First", artist: "Artist B", album: "OST", track_no: 1 }),
             ]);
             expect(sections).toHaveLength(1);
-            expect(within(sections[0]).getByText("Various Artists")).toBeInTheDocument();
+            expect(screen.getByText(/^Various Artists · 2 songs/)).toBeInTheDocument();
             const rows = [...sections[0].querySelectorAll(".album-track-title")].map(r => r.textContent);
             expect(rows).toEqual(["First — Artist B", "Second — Artist A"]);
         });
 
         it("names the album artist when all songs share one", () => {
-            const [section] = renderAlbum([
+            renderAlbum([
                 track({ id: "a", title: "One", artist: "Eric Clapton", album: "OST", album_artist: "Eric Clapton" }),
                 track({ id: "b", title: "Two", artist: "Eric Clapton & Guest", album: "OST", album_artist: "Eric Clapton" }),
             ]);
-            expect(section.querySelector(".album-section-artist")).toHaveTextContent(/^Eric Clapton$/);
+            expect(document.querySelector(".collection-hero-meta")).toHaveTextContent(/^Eric Clapton · /);
         });
 
         it("keeps two artists' same-named albums in separate sections", () => {

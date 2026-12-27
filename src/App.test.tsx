@@ -43,7 +43,7 @@ describe("App", () => {
         render(<App />);
 
         // Appears only once initialization has finished and the DB returned no tracks.
-        expect(await screen.findByText("No tracks found.")).toBeInTheDocument();
+        expect(await screen.findByText("No music yet")).toBeInTheDocument();
 
         // Header reflects the default view for an empty library.
         expect(screen.getAllByText("All Songs").length).toBeGreaterThan(0);
@@ -51,7 +51,7 @@ describe("App", () => {
 
     it("runs schema migrations on startup", async () => {
         render(<App />);
-        await screen.findByText("No tracks found.");
+        await screen.findByText("No music yet");
 
         const ran = fakeDb.execute.mock.calls.map(c => String(c[0]));
         expect(ran.some(sql => sql.includes("PRAGMA user_version = 1"))).toBe(true);
@@ -85,7 +85,7 @@ describe("App", () => {
         });
 
         render(<App />);
-        await screen.findByText("No tracks found.");
+        await screen.findByText("No music yet");
 
         // Header shows the restored view, not the default "All Songs".
         expect(screen.getAllByText("Most Played").length).toBeGreaterThan(0);
@@ -93,9 +93,9 @@ describe("App", () => {
 
     it("shows the library views in the sidebar", async () => {
         render(<App />);
-        await screen.findByText("No tracks found.");
+        await screen.findByText("No music yet");
 
-        expect(screen.getByText("Favorites")).toBeInTheDocument();
+        expect(screen.getByText("Thumbs Up")).toBeInTheDocument();
         expect(screen.getByText("Most Played")).toBeInTheDocument();
     });
 

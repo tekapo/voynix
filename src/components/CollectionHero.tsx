@@ -9,7 +9,7 @@ import { Icon } from './Icon';
 import { ThumbPlaceholder } from './CoverArt';
 import { AlbumFavoriteButton } from './AlbumFavorite';
 import { AlbumThumb, ArtistThumb } from './LibraryView';
-import { collectionMeta } from './LibraryColumns';
+import { collectionMeta } from '../collectionMeta';
 
 export type CollectionKind = 'playlist' | 'album' | 'artist';
 
@@ -27,6 +27,8 @@ interface CollectionHeroProps {
     /** Album hero only: the star button. `onToggleFavorite` gets the title, i.e. the album name. */
     favorite?: boolean;
     onToggleFavorite?: (album: string) => void;
+    /** Opens the collection's context menu. */
+    onMore?: (e: React.MouseEvent) => void;
 }
 
 /** Upper bound on tracks looked at while hunting for distinct covers. */
@@ -52,7 +54,7 @@ function pickCoverTracks(tracks: Track[], max: number): Track[] {
  * big title, counts and the Play / Shuffle buttons. It scrolls away with the
  * list (it sits inside .track-list-container, before the TrackList).
  */
-const CollectionHeroInner: React.FC<CollectionHeroProps> = ({ kind, title, tracks, onPlay, onShuffle, showShuffle = true, onAddTracks, favorite = false, onToggleFavorite }) => {
+const CollectionHeroInner: React.FC<CollectionHeroProps> = ({ kind, title, tracks, onPlay, onShuffle, showShuffle = true, onAddTracks, favorite = false, onToggleFavorite, onMore }) => {
     const { t } = useTranslation();
     const empty = tracks.length === 0;
     const artVersion = useAlbumArtVersion();
@@ -108,7 +110,12 @@ const CollectionHeroInner: React.FC<CollectionHeroProps> = ({ kind, title, track
                         )}
                     </>)}
                     {onToggleFavorite && (
-                        <AlbumFavoriteButton album={title} favorite={favorite} onToggle={onToggleFavorite} className="collection-hero-favorite album-favorite-btn" />
+                        <AlbumFavoriteButton album={title} favorite={favorite} onToggle={onToggleFavorite} className="collection-hero-icon-btn album-favorite-btn" />
+                    )}
+                    {onMore && (
+                        <button type="button" className="collection-hero-icon-btn" onClick={onMore} title={t('libraryColumns.moreOptions')} aria-label={t('libraryColumns.moreOptionsFor', { name: title })}>
+                            <Icon name="more-vertical" size={18} />
+                        </button>
                     )}
                 </div>
             </div>

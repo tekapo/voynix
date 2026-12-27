@@ -31,6 +31,11 @@ export function useAppearance() {
     invoke("set_app_menu", {
       labels: {
         about: t('appMenu.about', { name }), services: t('appMenu.services'),
+        settings: t('appMenu.settings'), newPlaylist: t('appMenu.newPlaylist'),
+        newSmartPlaylist: t('appMenu.newSmartPlaylist'), addFolder: t('appMenu.addFolder'),
+        find: t('appMenu.find'), back: t('appMenu.back'), playback: t('appMenu.playback'),
+        playPause: t('appMenu.playPause'), next: t('appMenu.next'), previous: t('appMenu.previous'),
+        volumeUp: t('appMenu.volumeUp'), volumeDown: t('appMenu.volumeDown'), mute: t('appMenu.mute'),
         hide: t('appMenu.hide', { name }), hideOthers: t('appMenu.hideOthers'),
         quit: t('appMenu.quit', { name }), file: t('appMenu.file'),
         closeWindow: t('appMenu.closeWindow'), edit: t('appMenu.edit'),

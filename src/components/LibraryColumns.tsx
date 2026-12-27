@@ -1,15 +1,17 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { activatable } from '../lib/a11y';
 import { AlbumGroup, albumArtistLabel, groupAlbums } from '../albumGroup';
 import { albumOf } from '../albumName';
+import { collectionMeta } from '../collectionMeta';
 import { artistOf, artistLabel, UNKNOWN_ARTIST } from '../names';
 import { Track } from '../types';
+import { EmptyState } from './EmptyState';
 import { Icon } from './Icon';
 import { RatingButtons } from './RatingButtons';
 import { AlbumFavoriteButton, AlbumFavoriteMark } from './AlbumFavorite';
+import { CollectionHero } from './CollectionHero';
 import { AlbumThumb, ArtistThumb } from './LibraryView';
 import { podcastBadge, podcastDurationText } from './trackFormat';
 
@@ -21,19 +23,6 @@ import { podcastBadge, podcastDurationText } from './trackFormat';
  *  thousands of artists/albums in a large library. */
 const VIRTUALIZE_THRESHOLD = 300;
 const ESTIMATED_ROW_HEIGHT = 56;
-
-/** "12 songs · 48 min" / "1 song · 3 min". */
-export function collectionMeta(tracks: Track[], t: TFunction): string {
-    const songs = tracks.length;
-    const totalSeconds = tracks.reduce((sum, t) => sum + (t.duration || 0), 0);
-    const totalMinutes = Math.round(totalSeconds / 60);
-    if (totalMinutes < 60) return t('libraryColumns.meta', { count: songs, minutes: totalMinutes });
-    const hours = Math.floor(totalMinutes / 60);
-    const minutes = totalMinutes % 60;
-    return minutes === 0
-        ? t('libraryColumns.metaHoursOnly', { count: songs, hours })
-        : t('libraryColumns.metaHours', { count: songs, hours, minutes });
-}
 
 /** One artist's already-sorted tracks (sortNatural order: album -> disc ->
  *  track) as consecutive album runs, keeping that order. */
@@ -59,6 +48,8 @@ interface LibraryColumnsProps {
     /** The selected item's tracks, in natural (sortNatural) order. Empty when nothing's selected. */
     tracks: Track[];
     currentTrack: Track | null;
+    /** Row picked with a click while another song plays (see TrackList). */
+    selectedTrackId?: string | null;
     loadedTrackId: string | null;
     onTrackClick: (track: Track) => void;
     onTrackActivate: (track: Track) => void;
@@ -67,7 +58,9 @@ interface LibraryColumnsProps {
     onToggleDislike: (track: Track) => void;
     onPlay: (tracks: Track[]) => void;
     onShuffle: (tracks: Track[]) => void;
-    /** Artist-view header's "..." — opens the artist context menu. */
+    /** False hides the hero's shuffle button (podcasts that always play in order). */
+    showShuffle?: boolean;
+    /** Artist-view hero's "..." — opens the artist context menu. */
     onArtistMore: (e: React.MouseEvent, artist: string, track: Track | null) => void;
     /** Each album section's "..." (both views) — opens the album context menu. */
     onAlbumMore: (e: React.MouseEvent, album: string, track: Track | null) => void;
@@ -75,7 +68,7 @@ interface LibraryColumnsProps {
     favoriteAlbums: ReadonlySet<string>;
     onToggleAlbumFavorite: (album: string) => void;
     /** Replaces "No albums found." when the list is empty. */
-    emptyText?: string;
+    empty?: React.ReactNode;
     /** Back to the left pane on phone widths (single-pane layout). */
     onBack: () => void;
 }
@@ -83,8 +76,11 @@ interface LibraryColumnsProps {
 const AlbumSection: React.FC<{
     group: AlbumGroup;
     showArtist: boolean;
-    large: boolean;
-    currentTrack: Track | null;
+    /** The hero above already names this album: rows only. */
+    bare: boolean;
+    onPlay: (tracks: Track[]) => void;
+    /** The row to highlight as picked but not playing. */
+    cuedTrackId: string | null;
     loadedTrackId: string | null;
     onTrackClick: (track: Track) => void;
     onTrackActivate: (track: Track) => void;
@@ -94,26 +90,28 @@ const AlbumSection: React.FC<{
     onAlbumMore: (e: React.MouseEvent, album: string, track: Track | null) => void;
     favorite: boolean;
     onToggleAlbumFavorite: (album: string) => void;
-}> = ({ group, showArtist, large, currentTrack, loadedTrackId, onTrackClick, onTrackActivate, onTrackContextMenu, onToggleFavorite, onToggleDislike, onAlbumMore, favorite, onToggleAlbumFavorite }) => {
+}> = ({ group, showArtist, bare, onPlay, cuedTrackId, loadedTrackId, onTrackClick, onTrackActivate, onTrackContextMenu, onToggleFavorite, onToggleDislike, onAlbumMore, favorite, onToggleAlbumFavorite }) => {
     const { t } = useTranslation();
     const { album, tracks } = group;
     // Only worth a per-row artist cell when this album's own tracks disagree
     // (e.g. a compilation) — otherwise it's redundant with the section header.
     const mixedArtists = useMemo(() => new Set(tracks.map(artistOf)).size > 1, [tracks]);
     return (
-        <section className={`album-section ${large ? 'album-section-large' : ''}`}>
-            <div className="album-section-header">
+        <section className="album-section">
+            {!bare && <div className="album-section-header">
                 <AlbumThumb
                     track={tracks[0]}
-                    size={large ? 400 : 128}
+                    size={176}
                     className="album-section-art"
-                    iconSize={large ? 48 : 28}
                 />
                 <div className="album-section-meta">
                     <div className="album-section-title">{album}</div>
                     {showArtist && <div className="album-section-artist">{albumArtistLabel(group, t)}</div>}
                     <div className="album-section-count">{collectionMeta(tracks, t)}</div>
                 </div>
+                <button className="album-section-more" aria-label={t('collectionHero.playNamed', { name: album })} onClick={() => onPlay(tracks)}>
+                    <Icon name="play" size={16} />
+                </button>
                 <AlbumFavoriteButton album={album} favorite={favorite} onToggle={onToggleAlbumFavorite} className="album-section-more album-favorite-btn" size={16} />
                 <button
                     className="album-section-more"
@@ -122,11 +120,11 @@ const AlbumSection: React.FC<{
                 >
                     <Icon name="more-vertical" size={16} />
                 </button>
-            </div>
+            </div>}
             <ul className="album-section-tracks">
                 {tracks.map((track, index) => {
                     const isPlaying = loadedTrackId === track.id;
-                    const isCued = !isPlaying && currentTrack?.id === track.id;
+                    const isCued = !isPlaying && cuedTrackId === track.id;
                     return (
                         <li
                             key={track.id}
@@ -161,8 +159,8 @@ const AlbumSection: React.FC<{
 
 export const LibraryColumns: React.FC<LibraryColumnsProps> = ({
     viewMode, items, selected, onSelect, onItemContextMenu, artFor,
-    tracks, currentTrack, loadedTrackId, onTrackClick, onTrackActivate, onTrackContextMenu, onToggleFavorite, onToggleDislike,
-    onPlay, onShuffle, onArtistMore, onAlbumMore, favoriteAlbums, onToggleAlbumFavorite, emptyText, onBack,
+    tracks, currentTrack, selectedTrackId = null, loadedTrackId, onTrackClick, onTrackActivate, onTrackContextMenu, onToggleFavorite, onToggleDislike,
+    onPlay, onShuffle, showShuffle, onArtistMore, onAlbumMore, favoriteAlbums, onToggleAlbumFavorite, empty, onBack,
 }) => {
     const { t } = useTranslation();
     const listRef = useRef<HTMLDivElement>(null);
@@ -226,49 +224,39 @@ export const LibraryColumns: React.FC<LibraryColumnsProps> = ({
                     <ul className="library-col-list">
                         {items.map(item => renderRow(item))}
                         {items.length === 0 && (
-                            <li className="empty-state">{emptyText ?? (viewMode === 'artists' ? t('libraryColumns.noArtistsFound') : t('libraryColumns.noAlbumsFound'))}</li>
+                            <li>{empty ?? <EmptyState title={viewMode === 'artists' ? t('libraryColumns.noArtistsFound') : t('libraryColumns.noAlbumsFound')} />}</li>
                         )}
                     </ul>
                 )}
             </div>
             <div className="library-columns-right">
                 {!selected ? (
-                    <div className="empty-state">{viewMode === 'artists' ? t('libraryColumns.selectArtist') : t('libraryColumns.selectAlbum')}</div>
+                    <EmptyState title={viewMode === 'artists' ? t('libraryColumns.selectArtist') : t('libraryColumns.selectAlbum')} />
                 ) : (
                     <>
                         <button className="library-columns-back" aria-label={t('libraryColumns.back')} onClick={onBack}>
                             <Icon name="chevron-left" size={16} /> {t('libraryColumns.back')}
                         </button>
-                        {viewMode === 'artists' && (
-                            <div className="library-columns-header">
-                                <ArtistThumb artist={selected} className="library-columns-header-art library-columns-header-art-round" iconSize={40} />
-                                <div className="library-columns-header-meta">
-                                    <h2>{selected === UNKNOWN_ARTIST ? t('common.unknownArtist') : selected}</h2>
-                                    <div className="library-columns-header-count">
-                                        {t('libraryColumns.albumsCount', { count: albumGroups.length })}, {collectionMeta(tracks, t)}
-                                    </div>
-                                    <div className="library-columns-header-actions">
-                                        <button className="library-columns-play" onClick={() => onPlay(tracks)} aria-label={t('libraryColumns.play')}>
-                                            <Icon name="play" size={16} />
-                                        </button>
-                                        <button className="library-columns-shuffle" onClick={() => onShuffle(tracks)} aria-label={t('libraryColumns.shuffle')}>
-                                            <Icon name="shuffle" size={16} />
-                                        </button>
-                                        <button className="library-columns-more" onClick={(e) => onArtistMore(e, selected, tracks[0] ?? null)} aria-label={t('libraryColumns.moreOptions')}>
-                                            <Icon name="more-vertical" size={16} />
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
+                        <CollectionHero
+                            kind={viewMode === 'artists' ? 'artist' : 'album'}
+                            title={viewMode === 'artists' && selected === UNKNOWN_ARTIST ? t('common.unknownArtist') : selected}
+                            tracks={tracks}
+                            onPlay={() => onPlay(tracks)}
+                            onShuffle={() => onShuffle(tracks)}
+                            showShuffle={showShuffle}
+                            favorite={viewMode === 'albums' && favoriteAlbums.has(selected)}
+                            onToggleFavorite={viewMode === 'albums' ? onToggleAlbumFavorite : undefined}
+                            onMore={(e) => (viewMode === 'artists' ? onArtistMore : onAlbumMore)(e, selected, tracks[0] ?? null)}
+                        />
                         <div className="album-sections">
                             {albumGroups.map(g => (
                                 <AlbumSection
                                     key={g.tracks[0].id}
                                     group={g}
                                     showArtist={viewMode === 'albums'}
-                                    large={viewMode === 'albums'}
-                                    currentTrack={currentTrack}
+                                    bare={viewMode === 'albums' && albumGroups.length === 1}
+                                    onPlay={onPlay}
+                                    cuedTrackId={selectedTrackId ?? currentTrack?.id ?? null}
                                     loadedTrackId={loadedTrackId}
                                     onTrackClick={onTrackClick}
                                     onTrackActivate={onTrackActivate}

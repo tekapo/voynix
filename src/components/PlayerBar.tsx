@@ -28,6 +28,7 @@ interface PlayerBarProps {
     onSeek?: (time: number) => void;
     volume?: number;
     onVolumeChange?: (vol: number) => void;
+    onToggleMute?: () => void;
     onLyricsClick?: () => void;
     isLyricsOpen?: boolean;
     artworkUrl?: string | null;
@@ -36,6 +37,7 @@ interface PlayerBarProps {
     onToggleFavorite?: () => void;
     onToggleDislike?: () => void;
     onQueueClick?: () => void;
+    isQueueOpen?: boolean;
     // Podcast-only playback speed (0.8–2.0x). Shown next to the ±10s buttons
     // only while a podcast is loaded.
     podcastSpeed?: number;
@@ -59,6 +61,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
     onSeek,
     volume = 1,
     onVolumeChange,
+    onToggleMute,
     onLyricsClick,
     isLyricsOpen = false,
     artworkUrl,
@@ -67,6 +70,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
     onToggleFavorite,
     onToggleDislike,
     onQueueClick,
+    isQueueOpen = false,
     podcastSpeed = 1.0,
     onCyclePodcastSpeed,
 }) => {
@@ -115,7 +119,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                         disabled={!onPrev}
                         aria-label={t('player.previous')}
                     >
-                        <Icon name="rewind" size={20} />
+                        <Icon name="skip-previous" size={20} />
                     </button>
                     {isPodcast && (
                         <button
@@ -164,7 +168,7 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                         disabled={!onNext}
                         aria-label={t('player.next')}
                     >
-                        <Icon name="fast-forward" size={20} />
+                        <Icon name="skip-next" size={20} />
                     </button>
                     {!isPodcast && (
                         <button
@@ -225,9 +229,10 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                     </button>
                     {onQueueClick && (
                         <button
-                            className="control-btn icon-btn player-queue-btn"
+                            className={`control-btn icon-btn player-queue-btn ${isQueueOpen ? 'is-active' : ''}`}
                             title={t('player.playQueue')}
                             aria-label={t('player.playQueue')}
+                            aria-pressed={isQueueOpen}
                             onClick={onQueueClick}
                         >
                             <Icon name="queue" size={20} />
@@ -244,7 +249,14 @@ export const PlayerBar: React.FC<PlayerBarProps> = ({
                         <Icon name="lyrics" size={18} />
                     </button>
                     <div className="volume-control">
-                        <button className="volume-icon control-btn icon-btn" aria-label={t('player.volume')}><Icon name="volume" size={18} /></button>
+                        <button
+                            className="volume-icon control-btn icon-btn"
+                            title={volume > 0 ? t('player.mute') : t('player.unmute')}
+                            aria-label={volume > 0 ? t('player.mute') : t('player.unmute')}
+                            onClick={onToggleMute}
+                        >
+                            <Icon name={volume > 0 ? "volume" : "volume-muted"} size={18} />
+                        </button>
                         <div className="volume-popover">
                             <input
                                 type="range"

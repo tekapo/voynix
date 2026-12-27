@@ -61,12 +61,12 @@ describe("view switching", () => {
         expect(within(list).getByText("Episode 2")).toBeInTheDocument();
     });
 
-    it("Favorites shows only the favorited track", async () => {
+    it("Thumbs Up shows only the favorited track", async () => {
         await seedLibrary();
         render(<App />);
         await screen.findByText("Aurora");
 
-        fireEvent.click(screen.getByText("Favorites"));
+        fireEvent.click(screen.getByText("Thumbs Up"));
         await within(trackList()).findByText("Aurora");
 
         const list = trackList();
@@ -132,7 +132,7 @@ describe("collection hero", () => {
 
         expect(document.querySelector(".collection-hero")).toBeInTheDocument();
         expect(heroHeading("Rock Favorites")).toBeInTheDocument();
-        expect(document.querySelector("header.header .view-title")?.textContent).toBe("");
+        expect(document.querySelector("header.header .view-title")).not.toBeInTheDocument();
     });
 
     it("is absent on flat views like All Songs, whose header keeps the title", async () => {
@@ -159,7 +159,7 @@ describe("collection hero", () => {
 
         expect(heroHeading("Artist B")).toBeInTheDocument();
         expect(document.querySelector(".collection-hero-artist")).toBeInTheDocument();
-        expect(document.querySelector("header.header .view-title")?.textContent).toBe("");
+        expect(document.querySelector("header.header .view-title")).not.toBeInTheDocument();
     });
 
     it("hides Shuffle on a podcast playlist, which always plays in order", async () => {
@@ -319,7 +319,7 @@ describe("library list layout", () => {
         await within(columns).findByText("Aurora");
 
         fireEvent.click(screen.getByRole("button", { name: "Search" }));
-        const input = screen.getByPlaceholderText("Search title, artist, album");
+        const input = screen.getByPlaceholderText("Search artists");
         fireEvent.change(input, { target: { value: "Artist B" } });
 
         const leftPane = () => columns.querySelector(".library-col-list") as HTMLElement;
@@ -358,7 +358,7 @@ describe("favorite albums", () => {
         expect((await getAllTracks()).map(t => t.favorite)).toEqual(before);
 
         // Search narrows within the favorites (a name outside them finds nothing).
-        fireEvent.change(screen.getByPlaceholderText("Search title, artist, album"), { target: { value: "My Podcast" } });
+        fireEvent.change(screen.getByPlaceholderText("Search albums"), { target: { value: "My Podcast" } });
         expect(document.querySelector(".library-list-item")).not.toBeInTheDocument();
     });
 
@@ -417,7 +417,7 @@ describe("search and sort", () => {
 
         const toggle = screen.getByRole("button", { name: "Search" });
         fireEvent.click(toggle);
-        const input = screen.getByPlaceholderText("Search title, artist, album");
+        const input = screen.getByPlaceholderText("Search this list");
         fireEvent.change(input, { target: { value: "casc" } });
 
         const list = trackList();
@@ -526,7 +526,7 @@ describe("Get Info on one of two unrelated albums with the same name", () => {
         fireEvent.click(within(columns).getByText("Greatest Hits"));
         await within(columns).findByText("Song b");
 
-        fireEvent.click(within(columns).getAllByRole("button", { name: "More options for Greatest Hits" })[1]);
+        fireEvent.click(within(columns).getAllByRole("button", { name: "More options for Greatest Hits" })[2]);
         fireEvent.click(await screen.findByText("Get Info…"));
         const dialog = await screen.findByRole("dialog");
         expect(within(dialog).getByLabelText("Artist")).toHaveValue("Bob");

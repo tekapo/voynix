@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useTranslation } from "react-i18next";
 import "./App.css";
 import { invalidateAlbumArt, isCompilationTrack, setCompilations, useNowPlayingArtwork } from "./albumArt";
-import { groupAlbums } from "./albumGroup";
+import { albumArtistLabel, groupAlbums } from "./albumGroup";
 import { albumOf, effectiveAlbum } from "./albumName";
 import { artistOf, UNKNOWN_ARTIST } from "./names";
 import i18n, { LanguagePreference } from "./i18n";
@@ -38,8 +38,12 @@ import { AlbumCoverPicker } from "./components/AlbumCoverPicker";
 import { TrackContextMenu } from "./components/ContextMenu";
 import { TrackInfoModal } from "./components/TrackInfoModal";
 import { Header } from "./components/Header";
-import { Icon } from "./components/Icon";
-import { LibraryColumns, collectionMeta } from "./components/LibraryColumns";
+import { ConfirmDialog, type ConfirmRequest } from "./components/ConfirmDialog";
+import { EmptyState } from "./components/EmptyState";
+import { NoticeBanner } from "./components/NoticeBanner";
+import { LibraryColumns } from "./components/LibraryColumns";
+import { collectionMeta } from "./collectionMeta";
+import { SUCCESS_NOTICE_MS, type Notice, type Notify } from "./notice";
 import { CollectionHero, CollectionKind } from "./components/CollectionHero";
 import { LibraryView } from "./components/LibraryView";
 import { LyricsPanel } from "./components/LyricsPanel";
@@ -79,6 +83,7 @@ import {
   SKIP_EXCLUDE_MORE_THAN_PLAYS_KEY,
   EXCLUDE_DISLIKED_KEY,
   reapplyPlaylistKind,
+  renamePlaylist,
   saveLastPlayback,
   setPlaylistTrackOrder,
   setSetting,
@@ -95,9 +100,11 @@ import { mostPlayed, recentlyAdded, recentlyPlayed, parseSkipMin, SKIP_MIN_DEFAU
 import { DEFAULT_SMART_RULES, evaluateSmartPlaylist } from "./smartPlaylist";
 import { nextSort, SortKey, SortState, sortNatural, sortTracks } from "./trackSort";
 import type { LastPlayback } from "./db";
-import { LibraryLayout, Playlist, SmartRules, Track, TrackIdentity, ViewMode } from "./types";
+import { LibraryLayout, Playlist, ScanFolder, SmartRules, Track, TrackIdentity, ViewMode } from "./types";
 
 const MAX_AUTO_SKIPS = 5;
+/** One press of the menu bar's volume items. */
+const VOLUME_STEP = 0.1;
 /** Flat library lists (no hero) whose header shows a song count and total time. */
 const FLAT_COUNT_VIEWS: ReadonlySet<ViewMode> = new Set<ViewMode>(['all_songs', 'favorites', 'most_played', 'recently_added', 'recently_played']);
 
@@ -141,6 +148,7 @@ function App() {
     clock,
     handleSeek,
     handleVolumeChange,
+    toggleMute,
     handleSkip,
   } = useAudioPlayer({ currentTrack });
   // Set just before setCurrentTrack() inside the engine's onAdvanced handler
@@ -216,7 +224,14 @@ function App() {
   const skipCountedRef = useRef(false);
   // Last position persisted for a podcast's resume point — throttles the writes.
   const lastSavedPosRef = useRef(0);
-  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const setError = useCallback((text: string | null) => setNotice(text === null ? null : { tone: "error", text }), []);
+  const notify = useCallback<Notify>((text, tone) => setNotice({ tone, text }), []);
+  useEffect(() => {
+    if (notice?.tone !== "success") return;
+    const timer = window.setTimeout(() => setNotice(null), SUCCESS_NOTICE_MS);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   // "Arming": when the view changes we drop its first track into `currentTrack`
   // so the transport lights up and ▶ works — but without reading the file or
@@ -265,6 +280,7 @@ function App() {
     addToQueue,
     addCollectionToQueue,
     moveInQueue,
+    dragInQueue,
     removeFromQueue,
     toggleShuffle,
     updateEngineNext,
@@ -292,6 +308,10 @@ function App() {
   // Modal State
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState("");
+  /** Set while that dialog renames this playlist instead of creating one. */
+  const [renamingPlaylistId, setRenamingPlaylistId] = useState<string | null>(null);
+  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
+  const closeConfirm = useCallback(() => setConfirmRequest(null), []);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab | undefined>(undefined);
   // First-launch guide: opened once by initialize() on an empty install, or on
@@ -368,7 +388,7 @@ function App() {
   const [isLyricsOpen, setIsLyricsOpen, loadIsLyricsOpen] = usePersistedSetting(
     "lyrics_panel_open", false, raw => raw === "1", v => v ? "1" : "0");
 
-  // Queue panel (slide-in on the right)
+  // Queue panel — the other docked column (not persisted)
   const [isQueueOpen, setIsQueueOpen] = useState(false);
 
   // Sidebar State (drawer at narrow widths)
@@ -404,6 +424,8 @@ function App() {
   // and deriving from playlists made it — and its artist/album — silently
   // vanish from the whole library UI even though the row still existed.
   const allTracks = dbTracks;
+  // False until the first read of the DB, so an empty view doesn't claim there is no music.
+  const [libraryLoaded, setLibraryLoaded] = useState(false);
   const genreSuggestions = useMemo(
     () => [...new Set(allTracks.map(t => t.genre?.trim()).filter((g): g is string => !!g))].sort((a, b) => a.localeCompare(b)),
     [allTracks]
@@ -479,6 +501,7 @@ function App() {
         await initDb();
         await migrateFromJson();
         await refreshPlaylists();
+        setLibraryLoaded(true);
         await refreshScanFolders(); // from useScanFolders(), declared below — safe: initialize() only runs post-commit
         reloadSettings().finally(() => setSettingsLoaded(true));
         await initSyncFromDb();
@@ -619,6 +642,30 @@ function App() {
     }
   };
 
+  /** What a delete takes with it: songs that are in no other playlist leave the
+   *  library (see deleteOrphanedTracks in db/playlists.ts). */
+  const deletionNotes = (playlistId: string | null | undefined): string[] => {
+    const pl = playlists.find(p => p.id === playlistId);
+    const elsewhere = new Set(playlists.filter(p => p.id !== playlistId).flatMap(p => p.tracks.map(tr => tr.id)));
+    const leaving = pl ? pl.tracks.filter(tr => !elsewhere.has(tr.id)).length : 0;
+    return [
+      ...(leaving > 0 ? [t('confirm.leavesLibrary', { count: leaving })] : []),
+      t('confirm.cannotUndo'),
+    ];
+  };
+
+  const requestDeletePlaylist = (id: string) => {
+    closePlaylistMenu();
+    const pl = playlists.find(p => p.id === id);
+    if (!pl) return;
+    setConfirmRequest({
+      title: t('confirm.deletePlaylistTitle', { name: pl.name }),
+      body: deletionNotes(id),
+      confirmLabel: t('confirm.delete'),
+      onConfirm: () => { void deletePlaylist(id); },
+    });
+  };
+
   // Scan folders + iTunes import. Must sit below `deletePlaylist` — it's a
   // `const`, so passing it from higher up would be a TDZ crash.
   const {
@@ -628,8 +675,21 @@ function App() {
     registerFolder, setIsScanning,
   } = useScanFolders({
     playlists, refreshPlaylists, currentPlaylistId,
-    setCurrentPlaylistId, setViewMode, deletePlaylist, setError,
+    setCurrentPlaylistId, setViewMode, deletePlaylist, setError, notify,
   });
+
+  const requestRemoveFolder = (folder: ScanFolder) => {
+    const pl = playlists.find(p => p.id === folder.playlist_id);
+    setConfirmRequest({
+      title: t('confirm.removeFolderTitle', { name: folder.path.split('/').filter(Boolean).pop() ?? folder.path }),
+      body: [
+        ...(pl ? [t('confirm.removeFolderPlaylist', { name: pl.name })] : []),
+        ...deletionNotes(folder.playlist_id),
+      ],
+      confirmLabel: t('confirm.remove'),
+      onConfirm: () => { void handleRemoveScanFolder(folder); },
+    });
+  };
 
   // Export/import a JSON backup of playlists/folders/settings. Must sit below
   // useScanFolders (needs registerFolder) and reloadSettings/reloadSyncSettings
@@ -639,18 +699,39 @@ function App() {
     reloadSettings: async () => { await Promise.all([reloadSettings(), reloadSyncSettings()]); },
     onCoversImported: () => { invalidateAlbumArt(); invalidateArtistArt(); },
     setError,
+    notify,
   });
 
   const openCreateModal = () => {
-    setNewPlaylistName("New Playlist");
+    setRenamingPlaylistId(null);
+    setNewPlaylistName(t('sidebar.newPlaylist'));
+    setIsCreateModalOpen(true);
+  };
+
+  const openRenameModal = (id: string) => {
+    closePlaylistMenu();
+    const pl = playlists.find(p => p.id === id);
+    if (!pl) return;
+    setRenamingPlaylistId(id);
+    setNewPlaylistName(pl.name);
     setIsCreateModalOpen(true);
   };
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPlaylistName) {
+    const name = newPlaylistName.trim();
+    if (name && renamingPlaylistId) {
       try {
-        const newPl = await dbCreatePlaylist(newPlaylistName, 'custom');
+        await renamePlaylist(renamingPlaylistId, name);
+        await refreshPlaylists();
+      } catch (err) {
+        console.error("Failed to rename playlist:", err);
+        setError(t('errors.renamePlaylistFailed'));
+      }
+      setIsCreateModalOpen(false);
+    } else if (name) {
+      try {
+        const newPl = await dbCreatePlaylist(name, 'custom');
         await refreshPlaylists(); // Refresh to get the new playlist in state
 
         setCurrentPlaylistId(newPl.id);
@@ -1100,6 +1181,36 @@ function App() {
       .catch(() => { /* non-macOS / dev-server: no Dock to update */ });
   }, [dockHasTrack, dockLiked, dockDisliked]);
 
+  /** Back from a detail view to its grid; null when there is nothing to go back to. */
+  const goBackRef = useRef<(() => void) | null>(null);
+
+  // Menu bar items (see src-tauri/src/menu.rs), same pattern as the Dock menu.
+  const menuActionsRef = useRef<Record<string, () => void>>({});
+  menuActionsRef.current = {
+    "play-pause": togglePlay,
+    next: userNext,
+    previous: () => playAdjacent(-1),
+    "volume-up": () => handleVolumeChange(Math.min(1, volume + VOLUME_STEP)),
+    "volume-down": () => handleVolumeChange(Math.max(0, volume - VOLUME_STEP)),
+    mute: toggleMute,
+  };
+  // These change what's on screen, so they wait while a dialog is open.
+  const menuViewActionsRef = useRef<Record<string, () => void>>({});
+  menuViewActionsRef.current = {
+    settings: () => { setSettingsInitialTab(undefined); setIsSettingsModalOpen(true); },
+    "new-playlist": openCreateModal,
+    "new-smart-playlist": openCreateSmartModal,
+    "add-folder": () => { if (!isScanning) void handleAddScanFolder(); },
+    find: () => document.getElementById("global-search-input")?.focus(),
+    back: () => goBackRef.current?.(),
+  };
+  useTauriEvent<string>("menu-action", (action) => {
+    // ⌘← / ⌘→ belong to the text cursor while a field is being edited.
+    const editing = document.activeElement?.matches("input:not([type=range]):not([type=checkbox]), textarea");
+    if (!(editing && (action === "next" || action === "previous"))) menuActionsRef.current[action]?.();
+    if (!document.querySelector(".modal-overlay")) menuViewActionsRef.current[action]?.();
+  });
+
   const handleTogglePathColumn = (next: boolean) => {
     setShowPathColumn(next);
   };
@@ -1138,11 +1249,22 @@ function App() {
     });
   };
 
+  // The two docked panels share the right-hand side, so opening one closes the other.
   const toggleLyricsPanel = () => {
-    setIsLyricsOpen(prev => !prev);
+    if (!isLyricsOpen) setIsQueueOpen(false);
+    setIsLyricsOpen(!isLyricsOpen);
+  };
+  const toggleQueuePanel = () => {
+    if (!isQueueOpen && isLyricsOpen) setIsLyricsOpen(false);
+    setIsQueueOpen(!isQueueOpen);
   };
 
+  // Where the grid was when a card was opened, so Back returns to the same place.
+  const gridReturnRef = useRef<{ search: string; scrollTop: number } | null>(null);
+  const listContainerRef = useRef<HTMLDivElement>(null);
+
   const handlePlaylistClick = (id: string) => {
+    gridReturnRef.current = null;
     setCurrentPlaylistId(id);
     setViewMode('playlist');
     setViewFilter(null);
@@ -1151,6 +1273,7 @@ function App() {
   };
 
   const handleLibraryClick = (mode: ViewMode) => {
+    gridReturnRef.current = null;
     setViewMode(mode);
     setViewFilter(null);
     setCurrentPlaylistId(null);
@@ -1159,10 +1282,24 @@ function App() {
   };
 
   const selectViewFilter = (value: string) => {
+    gridReturnRef.current = { search, scrollTop: listContainerRef.current?.scrollTop ?? 0 };
     setViewFilter(value);
     setSearch("");
     setSortState(null);
   };
+
+  const backToGrid = () => {
+    setViewFilter(null);
+    setSearch(gridReturnRef.current?.search ?? "");
+    setSortState(null);
+  };
+  useLayoutEffect(() => {
+    const el = listContainerRef.current;
+    if (!el) return;
+    if (viewFilter) { el.scrollTop = 0; return; }
+    el.scrollTop = gridReturnRef.current?.scrollTop ?? 0;
+    gridReturnRef.current = null;
+  }, [viewFilter]);
 
   // Whether the current view (if it's Artists/Albums) is in list layout —
   // read together in several places below, so computed once.
@@ -1234,10 +1371,28 @@ function App() {
   displayTracksRef.current = displayTracks;
   const currentPlaylistIdRef = useRef(currentPlaylistId);
   currentPlaylistIdRef.current = currentPlaylistId;
-  const trackHandlersRef = useRef({ armFromList, playFromList, handleContextMenu, handleToggleFavorite, handleToggleDislike });
-  trackHandlersRef.current = { armFromList, playFromList, handleContextMenu, handleToggleFavorite, handleToggleDislike };
-  const onRowClick = useCallback((t: Track) => trackHandlersRef.current.armFromList(displayTracksRef.current, t), []);
-  const onRowActivate = useCallback((t: Track) => trackHandlersRef.current.playFromList(displayTracksRef.current, t), []);
+  // A click on a row. While a song plays (or is about to) it only selects the row:
+  // cueing would stop the music and replace the queue.
+  const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
+  useEffect(() => setSelectedTrackId(null), [viewMode, currentPlaylistId, viewFilter]);
+  const clickRow = (list: Track[], track: Track) => {
+    const loading = !!currentTrack && pendingPlayRef.current === currentTrack.id
+      && loadedTrackIdRef.current !== currentTrack.id;
+    if (isPlaying || loading) {
+      setSelectedTrackId(track.id);
+    } else {
+      setSelectedTrackId(null);
+      armFromList(list, track);
+    }
+  };
+  const activateRow = (list: Track[], track: Track) => {
+    setSelectedTrackId(null);
+    playFromList(list, track);
+  };
+  const trackHandlersRef = useRef({ clickRow, activateRow, handleContextMenu, handleToggleFavorite, handleToggleDislike });
+  trackHandlersRef.current = { clickRow, activateRow, handleContextMenu, handleToggleFavorite, handleToggleDislike };
+  const onRowClick = useCallback((t: Track) => trackHandlersRef.current.clickRow(displayTracksRef.current, t), []);
+  const onRowActivate = useCallback((t: Track) => trackHandlersRef.current.activateRow(displayTracksRef.current, t), []);
   const onRowContextMenu = useCallback((e: React.MouseEvent, t: Track) => trackHandlersRef.current.handleContextMenu(e, t), []);
   const onRowToggleFavorite = useCallback((t: Track) => trackHandlersRef.current.handleToggleFavorite(t), []);
   const onRowToggleDislike = useCallback((t: Track) => trackHandlersRef.current.handleToggleDislike(t), []);
@@ -1288,11 +1443,16 @@ function App() {
     () => filterStrings(favoriteAlbumsOnly ? albumNames.filter(a => favoriteAlbums.has(a)) : albumNames, search),
     [albumNames, favoriteAlbumsOnly, favoriteAlbums, search],
   );
-  const noFavoriteAlbumsText = favoriteAlbumsOnly && !albumNames.some(a => favoriteAlbums.has(a))
-    ? t('albumFavorite.none')
-    : undefined;
+  const albumGroups = useMemo(() => groupAlbums(allTracks), [allTracks]);
   // Before the children's effects start resolving covers, hence the layout effect.
-  useLayoutEffect(() => setCompilations(groupAlbums(allTracks)), [allTracks]);
+  useLayoutEffect(() => setCompilations(albumGroups), [albumGroups]);
+  // The artist line on an album card. Unrelated albums sharing a name share a
+  // card too: credit the first, like the album page does.
+  const albumArtists = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const g of albumGroups) if (!map.has(g.album)) map.set(g.album, albumArtistLabel(g, t));
+    return map;
+  }, [albumGroups, t]);
   // One representative track per album, used only to resolve a cover
   // thumbnail for the Albums grid (see LibraryView's artFor). First track
   // encountered wins; good enough since a cover is keyed by (artist, album)
@@ -1396,6 +1556,46 @@ function App() {
     [viewMode, viewTracks, t],
   );
 
+  const onHeroMoreRef = useRef<(e: React.MouseEvent) => void>(() => {});
+  onHeroMoreRef.current = (e) => {
+    if (heroKind === 'playlist' && currentPlaylistId) handlePlaylistContextMenu(e, currentPlaylistId);
+    else if (heroKind === 'artist' && viewFilter) handleArtistContextMenu(e, viewFilter, viewTracks[0] ?? null);
+    else if (heroKind === 'album' && viewFilter) handleAlbumContextMenu(e, viewFilter, viewTracks[0] ?? null);
+  };
+  const onHeroMore = useCallback((e: React.MouseEvent) => onHeroMoreRef.current(e), []);
+
+  // Detail views opened from the grid can go back to it (header button, View > Back).
+  const canGoBack = heroKind === 'artist' || heroKind === 'album';
+  goBackRef.current = canGoBack ? backToGrid : null;
+
+  const searchPlaceholder =
+    viewMode === 'artists' && !canGoBack ? t('header.searchArtists')
+      : viewMode === 'albums' && !canGoBack ? t('header.searchAlbums')
+        : t('header.searchPlaceholder');
+
+  // What an empty view says, and what to do about it. null until the library has loaded.
+  const addFolderRef = useRef(handleAddScanFolder);
+  addFolderRef.current = handleAddScanFolder;
+  const libraryEmpty = allTracks.length === 0;
+  const noFavoriteAlbums = viewMode === 'albums' && favoriteAlbumsOnly && !albumNames.some(a => favoriteAlbums.has(a));
+  const playlistType = playlists.find(p => p.id === currentPlaylistId)?.type;
+  const emptyState = useMemo((): React.ReactNode => {
+    if (!libraryLoaded) return null;
+    if (libraryEmpty && viewMode !== 'playlist') {
+      return <EmptyState title={t('empty.libraryTitle')} hint={t('empty.libraryHint')}
+        action={{ label: t('sidebar.addMusicFolder'), disabled: isScanning, onClick: () => { void addFolderRef.current(); } }} />;
+    }
+    if (noFavoriteAlbums) return <EmptyState title={t('albumFavorite.none')} />;
+    if (search) {
+      return <EmptyState title={t('empty.noMatches', { query: search })} action={{ label: t('empty.clearSearch'), onClick: () => setSearch("") }} />;
+    }
+    if (viewMode === 'favorites') return <EmptyState title={t('empty.favoritesTitle')} hint={t('empty.favoritesHint')} />;
+    if (viewMode === 'most_played' || viewMode === 'recently_played') return <EmptyState title={t('empty.playedTitle')} hint={t('empty.playedHint')} />;
+    if (viewMode === 'playlist' && playlistType === 'smart') return <EmptyState title={t('empty.smartTitle')} hint={t('empty.smartHint')} />;
+    if (viewMode === 'playlist') return <EmptyState title={t('empty.playlistTitle')} hint={t('empty.playlistHint')} />;
+    return undefined;
+  }, [libraryLoaded, libraryEmpty, viewMode, noFavoriteAlbums, search, playlistType, isScanning, t]);
+
   const getHeaderTitle = () => {
     if (viewMode === 'playlist') return playlists.find(p => p.id === currentPlaylistId)?.name || t('common.playlist');
     if (viewMode === 'all_songs') return t('sidebar.allSongs');
@@ -1487,13 +1687,14 @@ function App() {
   };
 
   const trackListRegion = (
-        <div className="track-list-container">
+        <div className="track-list-container" ref={listContainerRef}>
           {(viewMode === 'artists' && !viewFilter && !isLibraryListView) && (
             <LibraryView
               viewMode="artists"
               items={artists}
               onItemClick={selectViewFilter}
               artFor={(a) => artistArtTracks.get(a) ?? null}
+              empty={emptyState}
               onItemContextMenu={handleArtistContextMenu}
             />
           )}
@@ -1505,7 +1706,8 @@ function App() {
               onItemClick={selectViewFilter}
               artFor={(a) => albumArtTracks.get(a) ?? null}
               favorites={favoriteAlbums}
-              emptyText={noFavoriteAlbumsText}
+              subtitleFor={(a) => albumArtists.get(a)}
+              empty={emptyState}
               onItemContextMenu={handleAlbumContextMenu}
             />
           )}
@@ -1520,6 +1722,7 @@ function App() {
               artFor={(a) => (viewMode === 'artists' ? artistArtTracks : albumArtTracks).get(a) ?? null}
               tracks={viewTracks}
               currentTrack={currentTrack}
+              selectedTrackId={selectedTrackId}
               loadedTrackId={loadedTrackId}
               onTrackClick={onRowClick}
               onTrackActivate={onRowActivate}
@@ -1528,11 +1731,12 @@ function App() {
               onToggleDislike={onRowToggleDislike}
               onPlay={(tracks) => playCollection(tracks)}
               onShuffle={(tracks) => playCollection(tracks, { shuffle: true })}
+              showShuffle={heroShowShuffle}
               onArtistMore={handleArtistContextMenu}
               onAlbumMore={handleAlbumContextMenu}
               favoriteAlbums={favoriteAlbums}
               onToggleAlbumFavorite={toggleAlbumFavorite}
-              emptyText={viewMode === 'albums' ? noFavoriteAlbumsText : undefined}
+              empty={emptyState}
               onBack={() => setViewFilter(null)}
             />
           )}
@@ -1547,6 +1751,7 @@ function App() {
               showShuffle={heroShowShuffle}
               favorite={heroKind === 'album' && !!viewFilter && favoriteAlbums.has(viewFilter)}
               onToggleFavorite={heroKind === 'album' ? toggleAlbumFavorite : undefined}
+              onMore={onHeroMore}
               onAddTracks={heroKind === 'playlist' && currentPlaylist?.type !== 'smart' ? () => setAddTracksOpen(true) : undefined}
             />
           )}
@@ -1563,6 +1768,8 @@ function App() {
               <TrackList
                 tracks={displayTracks}
                 currentTrack={currentTrack}
+                selectedTrackId={selectedTrackId}
+                empty={emptyState}
                 loadedTrackId={loadedTrackId}
                 showPath={showPathColumn}
                 columnWidths={trackColumnWidths}
@@ -1581,7 +1788,7 @@ function App() {
             )}
 
           {viewMode === 'playlist' && !currentPlaylistId && (
-            <div className="empty-state">Select a playlist.</div>
+            <EmptyState title={t('empty.selectPlaylist')} />
           )}
         </div>
   );
@@ -1612,6 +1819,7 @@ function App() {
       onSeek={handleSeek}
       volume={volume}
       onVolumeChange={handleVolumeChange}
+      onToggleMute={toggleMute}
       onLyricsClick={toggleLyricsPanel}
       isLyricsOpen={isLyricsOpen}
       artworkUrl={currentArtwork}
@@ -1619,7 +1827,8 @@ function App() {
       isDisliked={!!currentTrack?.disliked}
       onToggleFavorite={currentTrack ? () => handleToggleFavorite(currentTrack) : undefined}
       onToggleDislike={currentTrack ? () => handleToggleDislike(currentTrack) : undefined}
-      onQueueClick={queue.length > 0 ? () => setIsQueueOpen(true) : undefined}
+      onQueueClick={queue.length > 0 ? toggleQueuePanel : undefined}
+      isQueueOpen={isQueueOpen}
       podcastSpeed={podcastSpeed}
       onCyclePodcastSpeed={handleCyclePodcastSpeed}
     />
@@ -1658,6 +1867,8 @@ function App() {
           onToggleSidebar={toggleSidebar}
           title={heroKind ? '' : getHeaderTitle()}
           subtitle={headerSubtitle}
+          back={canGoBack ? { label: viewMode === 'artists' ? t('sidebar.artists') : t('sidebar.albums'), onClick: backToGrid } : undefined}
+          searchPlaceholder={searchPlaceholder}
           search={search}
           onSearchChange={setSearch}
           albumFilter={
@@ -1674,24 +1885,23 @@ function App() {
 
         {/* Always mounted so assistive tech announces the text when it appears
             (a region inserted together with its content is often missed). */}
-        <div className="sr-only" role="status" aria-live="polite">{error}</div>
-        {error && (
-          <div className="error-banner">
-            <span className="error-banner-text" aria-hidden="true">{error}</span>
-            <button
-              type="button"
-              className="error-banner-dismiss"
-              aria-label={t('common.close')}
-              onClick={() => setError(null)}
-            >
-              <Icon name="x" size={14} />
-            </button>
-          </div>
-        )}
+        {!isSettingsModalOpen && <div className="sr-only" role="status" aria-live="polite">{notice?.text}</div>}
+        {notice && !isSettingsModalOpen && <NoticeBanner notice={notice} onDismiss={() => setNotice(null)} />}
 
         <div className="content-row">
           {trackListRegion}
           {lyricsPanel}
+          <QueuePanel
+            open={isQueueOpen}
+            onClose={() => setIsQueueOpen(false)}
+            queue={queue}
+            order={order}
+            orderPos={orderPos}
+            onJump={jumpInQueue}
+            onMove={moveInQueue}
+            onDragMove={dragInQueue}
+            onRemove={removeFromQueue}
+          />
         </div>
 
         {playerBar}
@@ -1703,7 +1913,10 @@ function App() {
           onSubmit={handleCreateSubmit}
           playlistName={newPlaylistName}
           setPlaylistName={setNewPlaylistName}
+          renaming={renamingPlaylistId !== null}
         />
+
+        <ConfirmDialog request={confirmRequest} onClose={closeConfirm} />
 
         <AddTracksModal
           isOpen={addTracksOpen}
@@ -1738,6 +1951,8 @@ function App() {
         <WelcomeModal
           isOpen={isWelcomeOpen}
           onClose={() => setIsWelcomeOpen(false)}
+          notice={notice}
+          onDismissNotice={() => setNotice(null)}
           hasFolders={scanFolders.length > 0}
           isScanning={isScanning}
           scanProgress={scanProgress}
@@ -1750,13 +1965,19 @@ function App() {
           libraryStats={libraryStats}
           initialTab={settingsInitialTab}
           onShowWelcome={() => setIsWelcomeOpen(true)}
-          onClose={() => setIsSettingsModalOpen(false)}
+          onClose={() => {
+            setIsSettingsModalOpen(false);
+            // Already read here; only a problem is worth repeating in the main window.
+            setNotice(n => (n?.tone === "error" ? n : null));
+          }}
+          notice={notice}
+          onDismissNotice={() => setNotice(null)}
           folders={scanFolders}
           isScanning={isScanning}
           scanProgress={scanProgress}
           onCancelScan={cancelScan}
           onAddFolder={handleAddScanFolder}
-          onRemoveFolder={handleRemoveScanFolder}
+          onRemoveFolder={requestRemoveFolder}
           onRescan={handleRescanFolders}
           onRescanFolder={handleRescanFolder}
           onImportXml={handleImportXml}
@@ -1857,7 +2078,8 @@ function App() {
           onSetKind={handleSetPlaylistKind}
           onResetManualOrder={handleResetManualOrder}
           onEditSmartPlaylist={openEditSmartModal}
-          onDelete={deletePlaylist}
+          onRename={openRenameModal}
+          onDelete={requestDeletePlaylist}
           onClose={closePlaylistMenu}
         />
 
@@ -1915,17 +2137,6 @@ function App() {
           query={albumCoverPickerTrack ? `${isCompilationTrack(albumCoverPickerTrack) ? "" : albumCoverPickerTrack.artist ?? ""} ${effectiveAlbum(albumCoverPickerTrack) ?? ""}`.trim() : ""}
           onClose={() => setAlbumCoverPickerTrack(null)}
           onSelect={(imageUrl) => applyAlbumCoverUrl(albumCoverPickerTrack!, imageUrl)}
-        />
-
-        <QueuePanel
-          open={isQueueOpen}
-          onClose={() => setIsQueueOpen(false)}
-          queue={queue}
-          order={order}
-          orderPos={orderPos}
-          onJump={jumpInQueue}
-          onMove={moveInQueue}
-          onRemove={removeFromQueue}
         />
 
         {/* Playback itself has no DOM element — see src/player/engine.ts.

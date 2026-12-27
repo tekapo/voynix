@@ -1,11 +1,9 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { TrackKind } from '../types';
-import { KINDS } from './ContextMenu';
-import { Icon } from './Icon';
 import { useMenuPosition } from '../hooks/useMenuPosition';
 import { useMenuKeyboard } from '../hooks/useMenuKeyboard';
-import { MenuDivider } from './Menu';
+import { KindItems, MenuCheckItem, MenuDivider } from './Menu';
 
 interface PlaylistContextMenuProps {
     visible: boolean;
@@ -25,6 +23,8 @@ interface PlaylistContextMenuProps {
     onSetKind: (id: string, kind: TrackKind) => void;
     onResetManualOrder: (id: string) => void;
     onEditSmartPlaylist: (id: string) => void;
+    /** Not offered for a smart playlist: its editor holds the name. */
+    onRename: (id: string) => void;
     onDelete: (id: string) => void;
     onClose: () => void;
 }
@@ -42,6 +42,7 @@ export const PlaylistContextMenu: React.FC<PlaylistContextMenuProps> = ({
     onSetKind,
     onResetManualOrder,
     onEditSmartPlaylist,
+    onRename,
     onDelete,
     onClose
 }) => {
@@ -57,37 +58,29 @@ export const PlaylistContextMenu: React.FC<PlaylistContextMenuProps> = ({
             style={style}
             onClick={(e) => e.stopPropagation()}
         >
-            {isSmart && (
+            {isSmart ? (
                 <>
                     <div role="menuitem" tabIndex={-1} className="context-menu-item" onClick={() => playlistId && onEditSmartPlaylist(playlistId)}>
                         {t('playlistMenu.editSmartPlaylist')}
                     </div>
                     <MenuDivider />
                 </>
+            ) : (
+                <>
+                    <div role="menuitem" tabIndex={-1} className="context-menu-item" onClick={() => playlistId && onRename(playlistId)}>
+                        {t('playlistMenu.rename')}
+                    </div>
+                    <MenuDivider />
+                </>
             )}
-            <div
-                role="menuitem" tabIndex={-1}
-                className="context-menu-item context-menu-item-check"
-                onClick={() => playlistId && onToggleSyncToDevice(playlistId)}
-            >
-                <span className="context-menu-check">{syncToDevice ? <Icon name="check" size={14} /> : null}</span>
+            <MenuCheckItem checked={syncToDevice} onSelect={() => playlistId && onToggleSyncToDevice(playlistId)}>
                 {t('playlistMenu.syncToDevice')}
-            </div>
+            </MenuCheckItem>
             {!isSmart && (
                 <>
                     <MenuDivider />
                     <div className="context-menu-header">{t('contextMenu.kind')}</div>
-                    {KINDS.map(k => (
-                        <div
-                            key={k.value}
-                            role="menuitem"
-                            tabIndex={-1}
-                            className="context-menu-item"
-                            onClick={() => playlistId && onSetKind(playlistId, k.value)}
-                        >
-                            {kind === k.value ? '✓ ' : '  '}{t(k.labelKey)}
-                        </div>
-                    ))}
+                    <KindItems kind={kind} onSelect={(k) => playlistId && onSetKind(playlistId, k)} />
                 </>
             )}
             {!isSmart && manualOrder && (
@@ -99,7 +92,7 @@ export const PlaylistContextMenu: React.FC<PlaylistContextMenuProps> = ({
                 </>
             )}
             <MenuDivider />
-            <div role="menuitem" tabIndex={-1} className="context-menu-item" onClick={() => playlistId && onDelete(playlistId)}>
+            <div role="menuitem" tabIndex={-1} className="context-menu-item is-danger" onClick={() => playlistId && onDelete(playlistId)}>
                 {t('playlistMenu.deletePlaylist')}
             </div>
         </div>

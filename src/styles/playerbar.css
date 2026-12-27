@@ -190,7 +190,7 @@
 
 /* Seek line: absolutely pinned to the bar's bottom edge, full width. The 3px
    track sits centred in the 14px hit-area, so it floats ~5px above the edge.
-   Progress is shown by painting the elapsed side amber — no moving thumb. */
+   The elapsed side is painted amber; the thumb appears on hover and focus. */
 .player-seek {
   position: absolute;
   left: 0;
@@ -215,19 +215,31 @@
      component as an inline style and is inherited into this pseudo-element. */
   background: linear-gradient(
     to right,
-    var(--accent) 0 var(--seek-pct, 0%),
-    var(--fill-3) var(--seek-pct, 0%) 100%
+    var(--seek-fill) 0 var(--seek-pct, 0%),
+    var(--seek-rail) var(--seek-pct, 0%) 100%
   );
   transition: height var(--transition-fast);
 }
 
-/* Thumb is kept for drag hit-testing but never drawn — progress is the fill. */
 .progress-bar::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 10px;
-  height: 10px;
-  margin-top: -3.5px;
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: var(--text-1);
   opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+
+.progress-bar:hover:not(:disabled)::-webkit-slider-thumb,
+.progress-bar:focus-visible::-webkit-slider-thumb {
+  margin-top: -3.5px;
+  opacity: 1;
+}
+
+.progress-bar:focus-visible::-webkit-slider-runnable-track {
+  height: 5px;
 }
 
 .player-bar:hover .progress-bar::-webkit-slider-runnable-track {

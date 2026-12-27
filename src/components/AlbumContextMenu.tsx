@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Playlist, Track } from '../types';
 import { useMenuPosition } from '../hooks/useMenuPosition';
 import { useMenuKeyboard } from '../hooks/useMenuKeyboard';
-import { MenuDivider } from './Menu';
+import { AddToPlaylistMenu, MenuDivider, SubMenu } from './Menu';
 
 interface AlbumContextMenuProps {
     visible: boolean;
@@ -53,7 +53,6 @@ export const AlbumContextMenu: React.FC<AlbumContextMenuProps> = ({
     const menuProps = useMenuKeyboard(ref, visible, onClose);
     if (!visible) return null;
 
-    const customPlaylists = playlists.filter(p => p.type === 'custom');
 
     return (
         <div
@@ -77,6 +76,10 @@ export const AlbumContextMenu: React.FC<AlbumContextMenuProps> = ({
                     {t('contextMenu.addToQueue')}
                 </div>
             )}
+            <AddToPlaylistMenu playlists={playlists} disabled={!track} onSelect={(id) => {
+                if (track) onAddToPlaylist(id, track);
+                onClose();
+            }} />
             {onToggleFavorite && album && (
                 <div role="menuitem" tabIndex={-1} className="context-menu-item" onClick={() => {
                     onToggleFavorite(album);
@@ -94,44 +97,26 @@ export const AlbumContextMenu: React.FC<AlbumContextMenuProps> = ({
                     {t('contextMenu.getInfo')}
                 </div>
             )}
-            <div role="menuitem" tabIndex={-1} className={`context-menu-item ${track ? '' : 'disabled'}`} onClick={() => {
-                if (track) onFindAlbumCover(track);
-                onClose();
-            }}>
-                {t('contextMenu.findAlbumCover')}
-            </div>
-            <div role="menuitem" tabIndex={-1} className={`context-menu-item ${track ? '' : 'disabled'}`} onClick={() => {
-                if (track) onSetAlbumCover(track);
-                onClose();
-            }}>
-                {t('contextMenu.setAlbumCover')}
-            </div>
-            <div role="menuitem" tabIndex={-1} className={`context-menu-item ${track ? '' : 'disabled'}`} onClick={() => {
-                if (track) onResetAlbumCover(track);
-                onClose();
-            }}>
-                {t('contextMenu.resetAlbumCover')}
-            </div>
-            <MenuDivider />
-            <div className="context-menu-header">{t('contextMenu.addToPlaylist')}</div>
-            {customPlaylists.length > 0 ? (
-                customPlaylists.map(pl => (
-                    <div
-                        key={pl.id}
-                        role="menuitem"
-                        tabIndex={-1}
-                        className={`context-menu-item ${track ? '' : 'disabled'}`}
-                        onClick={() => {
-                            if (track) onAddToPlaylist(pl.id, track);
-                            onClose();
-                        }}
-                    >
-                        {pl.name}
-                    </div>
-                ))
-            ) : (
-                <div role="menuitem" tabIndex={-1} className="context-menu-item disabled">{t('contextMenu.noCustomPlaylists')}</div>
-            )}
+            <SubMenu label={t('contextMenu.cover')} disabled={!track}>
+                <div role="menuitem" tabIndex={-1} className={`context-menu-item ${track ? '' : 'disabled'}`} onClick={() => {
+                    if (track) onFindAlbumCover(track);
+                    onClose();
+                }}>
+                    {t('contextMenu.findAlbumCover')}
+                </div>
+                <div role="menuitem" tabIndex={-1} className={`context-menu-item ${track ? '' : 'disabled'}`} onClick={() => {
+                    if (track) onSetAlbumCover(track);
+                    onClose();
+                }}>
+                    {t('contextMenu.setAlbumCover')}
+                </div>
+                <div role="menuitem" tabIndex={-1} className={`context-menu-item ${track ? '' : 'disabled'}`} onClick={() => {
+                    if (track) onResetAlbumCover(track);
+                    onClose();
+                }}>
+                    {t('contextMenu.resetAlbumCover')}
+                </div>
+            </SubMenu>
         </div>
     );
 };

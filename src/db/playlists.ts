@@ -116,6 +116,11 @@ export async function updateSmartPlaylist(id: string, name: string, rules: Smart
     );
 }
 
+export async function renamePlaylist(id: string, name: string) {
+    const db = await getDb();
+    await db.execute("UPDATE playlists SET name = $1 WHERE id = $2", [name, id]);
+}
+
 export async function deletePlaylist(id: string) {
     const db = await getDb();
     await db.execute("DELETE FROM playlists WHERE id = $1", [id]);

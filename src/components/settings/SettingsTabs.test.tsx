@@ -149,7 +149,7 @@ describe("Music Folders tab", () => {
         fireEvent.click(screen.getByRole("button", { name: "Rescan /music/b" }));
         expect(onRescanFolder).toHaveBeenCalledWith(b);
 
-        fireEvent.click(screen.getAllByRole("button", { name: "Remove folder" })[0]);
+        fireEvent.click(screen.getAllByRole("button", { name: "Remove folder…" })[0]);
         expect(onRemoveFolder).toHaveBeenCalledWith(a);
 
         fireEvent.change(screen.getByRole("combobox", { name: "Kind for /music/a" }), { target: { value: "podcast" } });
@@ -165,7 +165,7 @@ describe("Music Folders tab", () => {
         expect(screen.getByText("Scanning… 3/10")).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Cancel scan" }));
         expect(onCancelScan).toHaveBeenCalledTimes(1);
-        for (const name of ["+ Add Folder", "Rescan All", "Import iTunes Library…", "Remove folder", "Rescan /m"]) {
+        for (const name of ["+ Add Folder", "Rescan All", "Import iTunes Library…", "Remove folder…", "Rescan /m"]) {
             expect(screen.getByRole("button", { name })).toBeDisabled();
         }
     });

@@ -24,7 +24,12 @@ export function useMenuKeyboard(ref: RefObject<HTMLElement | null>, visible: boo
     };
   }, [ref, visible]);
 
-  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+  return { role: "menu" as const, onKeyDown: menuKeyHandler(ref, onClose) };
+}
+
+/** The key handling alone, for a menu that manages its own focus (SubMenu). */
+export function menuKeyHandler(ref: RefObject<HTMLElement | null>, onClose: () => void) {
+  return (e: KeyboardEvent<HTMLElement>) => {
     const items = Array.from(ref.current?.querySelectorAll<HTMLElement>(ENABLED_ITEM) ?? []);
     const current = items.indexOf(document.activeElement as HTMLElement);
     const focusAt = (i: number) => {
@@ -50,8 +55,12 @@ export function useMenuKeyboard(ref: RefObject<HTMLElement | null>, visible: boo
         e.stopPropagation();
         onClose();
         break;
+      case "ArrowLeft":
+      case "ArrowRight":
+        // Not a move in a plain menu, and not previous / next track either.
+        e.preventDefault();
+        e.stopPropagation();
+        break;
     }
   };
-
-  return { role: "menu" as const, onKeyDown };
 }

@@ -11,7 +11,7 @@
   "sidebar": {
     "library": "ライブラリ",
     "allSongs": "すべての曲",
-    "favorites": "お気に入り",
+    "favorites": "高評価",
     "mostPlayed": "よく再生する曲",
     "recentlyAdded": "最近追加した項目",
     "recentlyPlayed": "最近再生した項目",
@@ -42,8 +42,11 @@
     "gridView": "グリッド表示",
     "listView": "リスト表示",
     "search": "検索",
-    "searchPlaceholder": "タイトル、アーティスト、アルバムを検索",
-    "clearSearch": "検索をクリア"
+    "searchPlaceholder": "この一覧を検索",
+    "clearSearch": "検索をクリア",
+    "backTo": "{{name}}に戻る",
+    "searchArtists": "アーティストを検索",
+    "searchAlbums": "アルバムを検索"
   },
   "player": {
     "shuffleOn": "シャッフル: オン",
@@ -64,9 +67,10 @@
     "albumArtAlt": "アルバムアート",
     "playQueue": "再生キュー",
     "lyrics": "歌詞",
-    "volume": "音量",
     "volumeLevel": "音量レベル",
-    "seek": "シーク"
+    "seek": "シーク",
+    "mute": "消音",
+    "unmute": "消音を解除"
   },
   "trackList": {
     "podcastTitlePct": "ポッドキャスト — {{pct}}% 再生済み",
@@ -128,7 +132,8 @@
     "thumbUp": "高評価にする",
     "removeThumbUp": "高評価を外す",
     "thumbDown": "低評価にする",
-    "removeThumbDown": "低評価を外す"
+    "removeThumbDown": "低評価を外す",
+    "cover": "カバー画像"
   },
   "albumCoverPicker": {
     "title": "アルバムカバーを検索",
@@ -342,7 +347,8 @@
     "resetAlbumCoverFailed": "アルバムカバーのリセットに失敗しました: {{error}}",
     "addArtistToPlaylistFailed": "アーティストのプレイリストへの追加に失敗しました",
     "setArtistImageFailed": "アーティスト画像の設定に失敗しました: {{error}}",
-    "resetArtistImageFailed": "アーティスト画像のリセットに失敗しました: {{error}}"
+    "resetArtistImageFailed": "アーティスト画像のリセットに失敗しました: {{error}}",
+    "renamePlaylistFailed": "プレイリストの名前を変更できませんでした"
   },
   "appMenu": {
     "about": "{{name}}について",
@@ -368,7 +374,20 @@
     "helpManual": "Voynix ユーザーマニュアル",
     "helpWelcome": "ようこそガイドを表示",
     "helpReport": "問題を報告…",
-    "issuesUrl": "https://github.com/tekapo/voynix/issues/new/choose"
+    "issuesUrl": "https://github.com/tekapo/voynix/issues/new/choose",
+    "settings": "設定…",
+    "newPlaylist": "新規プレイリスト",
+    "newSmartPlaylist": "新規スマートプレイリスト",
+    "addFolder": "ミュージックフォルダを追加…",
+    "find": "検索",
+    "back": "戻る",
+    "playback": "再生",
+    "playPause": "再生/一時停止",
+    "next": "次へ",
+    "previous": "前へ",
+    "volumeUp": "音量を上げる",
+    "volumeDown": "音量を下げる",
+    "mute": "消音/解除"
   },
   "dock": {
     "playPause": "再生/一時停止",
@@ -390,16 +409,17 @@
     "pairingCode": "ペアリングコード: {{code}}",
     "securityCode": "セキュリティコード: {{fingerprint}}",
     "securityCodeCheck": "ペアリングを承認する前に、これがスマートフォンの表示と一致することを確認してください。",
-    "noTranscodeWarningPre": "このMacはALAC/AIFFなどをトランスコードできません（",
-    "noTranscodeWarningPost": "がありません — Wi-Fi同期はmacOS上でのみ音声を変換します）。これらのファイルはそのままAndroidに同期され、再生できません。",
     "pairedDevicesThisSession": "今回のセッションでペアリングしたデバイス数: {{count}}",
-    "lastManifestFetch": "最後のマニフェスト取得: {{when}}",
-    "lastStatsReceived": "最後の統計受信: {{when}}",
+    "lastManifestFetch": "最後の同期: {{when}}",
+    "lastStatsReceived": "最後に再生履歴を受け取った時刻: {{when}}",
     "convertingForAndroid": "Android用に変換中… {{done}}/{{total}}",
     "stopServer": "サーバーを停止",
     "serverStopped": "サーバーは現在停止しています。",
     "startServer": "サーバーを開始",
-    "never": "なし"
+    "never": "なし",
+    "renamePlaylist": "プレイリストの名前を変更",
+    "rename": "変更",
+    "noTranscodeWarning": "変換ツール（afconvert）が見つからないため、ALAC や AIFF などを変換できません。これらのファイルはそのまま Android に送られ、再生できません。"
   },
   "update": {
     "title": "Voynix {{version}} が利用できます",
@@ -439,7 +459,7 @@
     "tabSync": "同期",
     "tabAbout": "情報",
     "musicFolders": "ミュージックフォルダ",
-    "musicFoldersHint": "これらのフォルダは音楽のスキャン対象です。フォルダを削除するとそのプレイリストも削除されます。",
+    "musicFoldersHint": "これらのフォルダは音楽のスキャン対象です。登録を解除すると、そのプレイリストも削除されます。",
     "scanning": "スキャン中…",
     "scanningProgress": "スキャン中… {{done}}/{{total}}",
     "cancelScan": "スキャンを中止",
@@ -449,7 +469,7 @@
     "kindOther": "その他",
     "rescanThisFolder": "このフォルダを再スキャン",
     "rescanFolder": "{{path}}を再スキャン",
-    "removeFolder": "フォルダを削除",
+    "removeFolder": "フォルダの登録を解除…",
     "noFoldersYet": "フォルダはまだ追加されていません。",
     "addFolder": "+ フォルダを追加",
     "rescanAll": "すべて再スキャン",
@@ -475,7 +495,7 @@
     "formatAac": "AAC（小さいが非可逆）",
     "formatFlac": "FLAC（可逆だが大きい）",
     "aacBitrate": "AACビットレート:",
-    "transcodeHint": "Androidがネイティブに再生できないファイルに適用されます。変更すると次回の同期時に再変換されます。",
+    "transcodeHint": "Android がそのまま再生できないファイルに適用されます。変更すると次回の同期時に再変換されます。",
     "appName": "Voynix",
     "versionLabel": " — バージョン {{version}}",
     "userManual": "ユーザーマニュアル",
@@ -507,7 +527,7 @@
     "close": "閉じる",
     "tabRemote": "Echo",
     "excludeDisliked": "低評価の曲を自動リストから除外",
-    "excludeDislikedHint": "「よく再生する曲」「最近追加した曲」「最近再生した曲」から、低評価（👎）の曲を除きます。",
+    "excludeDislikedHint": "「よく再生する曲」「最近追加した項目」「最近再生した項目」から、低評価（👎）の曲を除きます。",
     "excludeSkipped": "よくスキップする曲を自動リストから除外",
     "skipMin": "除外するスキップ回数",
     "skipMinOption": "スキップ {{count}}回以上",
@@ -553,7 +573,8 @@
     "editSmartPlaylist": "スマートプレイリストを編集…",
     "syncToDevice": "デバイスと同期",
     "resetManualOrder": "手動並び順をリセット",
-    "deletePlaylist": "プレイリストを削除"
+    "deletePlaylist": "プレイリストを削除…",
+    "rename": "名前を変更…"
   },
   "selectionMenu": {
     "tracksSelected_other": "{{count}}曲を選択中"
@@ -610,5 +631,29 @@
     "removeThumbUp": "高評価を外す",
     "thumbDown": "低評価（👎）",
     "removeThumbDown": "低評価を外す"
+  },
+  "confirm": {
+    "deletePlaylistTitle": "「{{name}}」を削除しますか？",
+    "removeFolderTitle": "フォルダ「{{name}}」の登録を解除しますか？",
+    "removeFolderPlaylist": "プレイリスト「{{name}}」も削除されます。",
+    "cannotUndo": "この操作は取り消せません。音楽ファイルは削除されません。",
+    "leavesLibrary_other": "ほかのプレイリストにない{{count, number}}曲は、評価とともにライブラリからも外れます。",
+    "delete": "削除",
+    "remove": "解除"
+  },
+  "empty": {
+    "libraryTitle": "まだ音楽がありません",
+    "libraryHint": "音楽が入っているフォルダを選んでください。ファイルは元の場所のままです。",
+    "noMatches": "この一覧に「{{query}}」に一致するものはありません",
+    "clearSearch": "検索をクリア",
+    "favoritesTitle": "高評価の曲はまだありません",
+    "favoritesHint": "曲に👍を付けると、ここに表示されます。",
+    "playedTitle": "再生した曲はまだありません",
+    "playedHint": "曲を聴くと、ここに表示されます。",
+    "playlistTitle": "このプレイリストには曲がありません",
+    "playlistHint": "上の「曲を追加する」か、曲の右クリックメニューの「プレイリストに追加」で追加できます。",
+    "smartTitle": "条件に合う曲がありません",
+    "smartHint": "サイドバーのプレイリストを右クリックすると、条件を編集できます。",
+    "selectPlaylist": "プレイリストを選択してください。"
   }
 }

@@ -46,6 +46,7 @@ describe("AlbumContextMenu", () => {
         const onFindAlbumCover = vi.fn();
         const onClose = vi.fn();
         render(<AlbumContextMenu {...base} onFindAlbumCover={onFindAlbumCover} onClose={onClose} />);
+        fireEvent.click(screen.getByText("Cover Image"));
         fireEvent.click(screen.getByText("Find Album Cover…"));
         expect(onFindAlbumCover).toHaveBeenCalledWith(track);
         expect(onClose).toHaveBeenCalled();

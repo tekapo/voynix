@@ -19,6 +19,8 @@ interface CreatePlaylistModalProps {
     onSubmit: (e: React.FormEvent) => void;
     playlistName: string;
     setPlaylistName: (name: string) => void;
+    /** Renaming an existing playlist rather than creating one. */
+    renaming?: boolean;
 }
 
 export const CreatePlaylistModal: React.FC<CreatePlaylistModalProps> = ({
@@ -26,7 +28,8 @@ export const CreatePlaylistModal: React.FC<CreatePlaylistModalProps> = ({
     onClose,
     onSubmit,
     playlistName,
-    setPlaylistName
+    setPlaylistName,
+    renaming = false,
 }) => {
     const { t } = useTranslation();
     const dialogRef = useDialogFocus(isOpen);
@@ -34,11 +37,12 @@ export const CreatePlaylistModal: React.FC<CreatePlaylistModalProps> = ({
     return (
         <Portal><div className="modal-overlay">
             <div className="modal-content" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="create-playlist-title">
-                <h3 id="create-playlist-title">{t('modals.createPlaylist')}</h3>
+                <h3 id="create-playlist-title">{t(renaming ? 'modals.renamePlaylist' : 'modals.createPlaylist')}</h3>
                 <form onSubmit={onSubmit}>
                     <input
                         type="text"
                         autoFocus
+                        onFocus={(e) => e.target.select()}
                         value={playlistName}
                         onChange={(e) => setPlaylistName(e.target.value)}
                         className="modal-input"
@@ -46,7 +50,7 @@ export const CreatePlaylistModal: React.FC<CreatePlaylistModalProps> = ({
                     />
                     <div className="modal-actions">
                         <button type="button" className="modal-btn cancel" onClick={onClose}>{t('modals.cancel')}</button>
-                        <button type="submit" className="modal-btn confirm">{t('modals.create')}</button>
+                        <button type="submit" className="modal-btn confirm" disabled={!playlistName.trim()}>{t(renaming ? 'modals.rename' : 'modals.create')}</button>
                     </div>
                 </form>
             </div>
@@ -118,7 +122,7 @@ const ServerSide: React.FC<Pick<SyncModalProps, 'serverStatus' | 'serverActivity
                         </p>
                         {!serverStatus.transcode_available && (
                             <p className="settings-hint" style={{ marginTop: '0.75rem', color: 'var(--warning-color, #d97706)' }}>
-                                {t('modals.noTranscodeWarningPre')} <code>afconvert</code> {t('modals.noTranscodeWarningPost')}
+                                {t('modals.noTranscodeWarning')}
                             </p>
                         )}
                         {serverActivity && (

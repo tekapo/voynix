@@ -107,6 +107,7 @@
 
 .collection-hero-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.75rem;
   margin-top: 1.1rem;
 }
@@ -116,6 +117,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  white-space: nowrap;
   height: 44px;
   padding: 0 1.5rem;
   border-radius: var(--radius-md);
@@ -139,7 +141,7 @@
   color: var(--text-1);
 }
 
-.collection-hero-favorite {
+.collection-hero-icon-btn {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -152,7 +154,7 @@
   cursor: pointer;
 }
 
-.collection-hero-favorite:hover {
+.collection-hero-icon-btn:hover {
   background: var(--fill-hover);
 }
 
@@ -165,7 +167,7 @@
 }
 
 .collection-hero-play:focus-visible,
-.collection-hero-favorite:focus-visible,
+.collection-hero-icon-btn:focus-visible,
 .collection-hero-shuffle:focus-visible {
   outline: 2px solid var(--accent-text);
   outline-offset: 2px;

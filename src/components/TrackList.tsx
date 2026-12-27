@@ -6,6 +6,7 @@ import { artistLabel } from '../names';
 import { SortKey, SortState } from '../trackSort';
 import { Track } from '../types';
 import { RatingButtons } from "./RatingButtons";
+import { EmptyState } from './EmptyState';
 import { Icon } from './Icon';
 import { podcastBadge, podcastDurationText } from './trackFormat';
 
@@ -46,6 +47,8 @@ interface TrackListProps {
     tracks: Track[];
     /** The cued/armed track — a single click sets this. Gets a selection highlight. */
     currentTrack: Track | null;
+    /** Row picked with a click while another song plays: highlighted instead of `currentTrack`. */
+    selectedTrackId?: string | null;
     /** The track actually loaded in the player (playing or paused) — now-playing marker. */
     loadedTrackId?: string | null;
     /** Show the file-path column. Off by default; toggled in Settings. */
@@ -54,7 +57,9 @@ interface TrackListProps {
     sortState?: SortState | null;
     /** Header click — cycles asc -> desc -> off for that column. */
     onSort?: (key: SortKey) => void;
-    /** Single click — cue the track, don't play. */
+    /** Replaces "No tracks found." when the list is empty; null shows nothing. */
+    empty?: React.ReactNode;
+    /** Single click — cue or select the track, don't play. */
     onTrackClick: (track: Track) => void;
     /** Double click — play the track now. */
     onTrackActivate: (track: Track) => void;
@@ -77,7 +82,7 @@ interface TrackListProps {
     onColumnWidthsChange?: (widths: ColumnWidths) => void;
 }
 
-const TrackListInner: React.FC<TrackListProps> = ({ tracks, currentTrack, loadedTrackId = null, showPath = false, sortState = null, onSort, onTrackClick, onTrackActivate, onContextMenu, onSelectionContextMenu, onToggleFavorite, onToggleDislike, reorderable = false, onReorder, columnWidths, onColumnWidthsChange }) => {
+const TrackListInner: React.FC<TrackListProps> = ({ tracks, currentTrack, selectedTrackId = null, empty, loadedTrackId = null, showPath = false, sortState = null, onSort, onTrackClick, onTrackActivate, onContextMenu, onSelectionContextMenu, onToggleFavorite, onToggleDislike, reorderable = false, onReorder, columnWidths, onColumnWidthsChange }) => {
     const { t } = useTranslation();
     // Index of the row currently being dragged, and the row currently under
     // the pointer (for a drop-position indicator). Local UI state only — the
@@ -238,7 +243,7 @@ const TrackListInner: React.FC<TrackListProps> = ({ tracks, currentTrack, loaded
         extra?: { key: React.Key; style: React.CSSProperties; measureRef: (node: Element | null) => void },
     ) => {
         const isPlaying = loadedTrackId === track.id;
-        const isCued = !isPlaying && currentTrack?.id === track.id;
+        const isCued = !isPlaying && (selectedTrackId ?? currentTrack?.id) === track.id;
         return (
             <li
                 key={extra?.key ?? track.id}
@@ -280,7 +285,7 @@ const TrackListInner: React.FC<TrackListProps> = ({ tracks, currentTrack, loaded
                 <div className="cell-text">{artistLabel(track, t)}</div>
                 <div className="cell-text">{albumOf(track)}</div>
                 {showPath && (
-                    <div className="cell-text cell-path" style={{ fontSize: '0.8rem', opacity: 0.7 }}>{track.file_path}</div>
+                    <div className="cell-text cell-path">{track.file_path}</div>
                 )}
                 <div className="cell-center cell-playcount">{track.play_count || ""}</div>
                 <RatingButtons track={track} onToggleFavorite={onToggleFavorite} onToggleDislike={onToggleDislike} className="cell-center" />
@@ -589,8 +594,9 @@ const TrackListInner: React.FC<TrackListProps> = ({ tracks, currentTrack, loaded
                         style: {
                             position: 'absolute',
                             top: 0,
-                            left: 0,
-                            right: 0,
+                            // Same inset as .track-list's padding, so rows line up with the header.
+                            left: '1rem',
+                            right: '1rem',
                             // item.start counts the list's offset in the scroll area; the <ul> itself starts below it.
                             transform: `translateY(${item.start - listOffset}px)`,
                         },
@@ -600,7 +606,7 @@ const TrackListInner: React.FC<TrackListProps> = ({ tracks, currentTrack, loaded
                 <ul className="track-list" {...listProps}>
                     {tracks.map((track, index) => renderRow(track, index))}
                     {tracks.length === 0 && (
-                        <li className="empty-state" role="presentation">{t('trackList.noTracksFound')}</li>
+                        <li role="presentation">{empty === undefined ? <EmptyState title={t('trackList.noTracksFound')} /> : empty}</li>
                     )}
                 </ul>
             )}

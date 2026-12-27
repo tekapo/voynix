@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { useTranslation } from 'react-i18next';
 import { Portal } from './Modals';
+import type { Notice } from '../notice';
+import { NoticeBanner } from './NoticeBanner';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 
 const STEPS = [
@@ -13,6 +15,9 @@ const STEPS = [
 interface WelcomeModalProps {
     isOpen: boolean;
     onClose: () => void;
+    /** Why adding a folder failed or stopped; the main window's banner is behind this dialog. */
+    notice?: Notice | null;
+    onDismissNotice?: () => void;
     hasFolders: boolean;
     isScanning: boolean;
     scanProgress?: { done: number; total: number } | null;
@@ -23,7 +28,7 @@ interface WelcomeModalProps {
 
 /** First-launch guide: add a music folder, then pair with the Android app. */
 export const WelcomeModal: React.FC<WelcomeModalProps> = ({
-    isOpen, onClose, hasFolders, isScanning, scanProgress = null, onAddFolder, onOpenSync,
+    isOpen, onClose, notice = null, onDismissNotice = () => {}, hasFolders, isScanning, scanProgress = null, onAddFolder, onOpenSync,
 }) => {
     const { t } = useTranslation();
     const [step, setStep] = useState(0);
@@ -72,6 +77,9 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
                                 : t('welcome.scanning')}
                         </p>}
                         {!isScanning && hasFolders && <p className="settings-hint">{t('welcome.folderAdded')}</p>}
+                        {/* Success is the line above; only problems need more. */}
+                        <div aria-live="assertive" className="sr-only">{notice && notice.tone !== 'success' ? notice.text : ''}</div>
+                        {notice && notice.tone !== 'success' && <NoticeBanner notice={notice} onDismiss={onDismissNotice} />}
                     </div>}
 
                     {last && <div className="welcome-action">

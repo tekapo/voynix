@@ -8,7 +8,11 @@ interface HeaderProps {
     title: string;
     /** Small line after the title, e.g. the song count and total time of a flat list. */
     subtitle?: string;
+    /** Shown before the title: back to the grid this detail view was opened from. */
+    back?: { label: string; onClick: () => void };
     search: string;
+    /** Says what the field searches; it only filters the current view. */
+    searchPlaceholder?: string;
     onSearchChange: (value: string) => void;
     /** Artists/Albums grid<->list switch. Present only on those two views. */
     layoutToggle?: { value: LibraryLayout; onChange: (v: LibraryLayout) => void };
@@ -16,7 +20,7 @@ interface HeaderProps {
     albumFilter?: { favoritesOnly: boolean; onChange: (favoritesOnly: boolean) => void };
 }
 
-export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, title, subtitle, search, onSearchChange, layoutToggle, albumFilter }) => {
+export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, title, subtitle, back, search, searchPlaceholder, onSearchChange, layoutToggle, albumFilter }) => {
     const { t } = useTranslation();
     // On phone widths the search field crowds out the title, so it collapses to
     // a magnifier that expands the field on tap. Desktop CSS keeps it always-open
@@ -42,9 +46,13 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, title, subtitle
                 <button className="hamburger-btn" onClick={onToggleSidebar} aria-label={t('header.toggleSidebar')}>
                     <Icon name="menu" size={22} />
                 </button>
-                <div className="view-title">
-                    {title}
-                </div>
+                {back && (
+                    <button type="button" className="header-back" onClick={back.onClick} aria-label={t('header.backTo', { name: back.label })}>
+                        <Icon name="chevron-left" size={18} />
+                        {back.label}
+                    </button>
+                )}
+                {title && <div className="view-title">{title}</div>}
                 {subtitle && <div className="view-subtitle">{subtitle}</div>}
             </div>
             <div className="header-actions">
@@ -106,7 +114,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, title, subtitle
                         ref={inputRef}
                         id="global-search-input"
                         type="search"
-                        placeholder={t('header.searchPlaceholder')}
+                        placeholder={searchPlaceholder ?? t('header.searchPlaceholder')}
                         aria-label={t('header.search')}
                         spellCheck={false}
                         value={search}
