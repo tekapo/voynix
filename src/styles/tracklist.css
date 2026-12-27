@@ -35,9 +35,6 @@
   font-weight: 500;
 }
 
-.track-list-header div:last-child {
-  text-align: right;
-}
 
 /* Clickable column headers (sort). The <button> is transparent so the header
    keeps its look; only the cursor + hover colour change. */
@@ -60,7 +57,9 @@
   color: var(--text-1);
 }
 
-.track-list-header .th-time .th-sort {
+/* Lines up with the right-aligned durations below it. */
+.track-list-header .th-time {
+  display: flex;
   justify-content: flex-end;
 }
 
@@ -303,13 +302,13 @@
 
 .track-icon {
   font-size: 0.9rem;
-  opacity: 0.6;
+  color: var(--text-3);
   display: flex;
   justify-content: center;
 }
 
 .track-item.active .track-icon {
-  opacity: 1;
+  color: inherit;
   animation: pulse 2s infinite;
 }
 
@@ -347,10 +346,11 @@
   border: 2px solid var(--accent);
 }
 
-.track-item.is-played .cell-title,
-.track-item.is-played .cell-text,
-.track-item.is-played .cell-duration {
-  opacity: 0.55;
+.track-item.is-played:not(.active) .cell-title,
+.track-item.is-played:not(.active) .cell-text,
+.track-item.is-played:not(.active) .cell-duration {
+  color: var(--text-3);
+  opacity: 1;
 }
 
 .cell-text {
@@ -379,7 +379,12 @@
 .cell-playcount {
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
-  opacity: 0.55;
+  color: var(--text-3);
+}
+
+.cell-path {
+  font-size: 0.8rem;
+  color: var(--text-3);
 }
 
 .star-btn {
@@ -395,6 +400,12 @@
 }
 
 .track-item:hover .star-btn,
+.track-item.selected .star-btn,
+.track-item.kb-focus .star-btn,
+.album-track-row:hover .star-btn,
+.album-track-row.selected .star-btn,
+.album-track-row:focus-visible .star-btn,
+.rating-cell:focus-within .star-btn,
 .star-btn.is-favorite {
   opacity: 1;
 }
@@ -453,11 +464,29 @@
   text-align: center;
   padding: 4rem 2rem;
   color: var(--text-3);
+}
+
+.empty-state p {
+  text-wrap: balance;
+  max-width: 28rem;
+  margin: 0 auto;
+}
+
+.empty-state-title {
   font-size: 1rem;
-  font-weight: 300;
-  border: 2px dashed var(--fill-hover);
-  border-radius: var(--radius-lg);
-  margin-top: 2rem;
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+.empty-state .empty-state-hint {
+  margin-top: 0.4rem;
+  font-size: var(--fs-md);
+  line-height: 1.6;
+  color: var(--text-2);
+}
+
+.empty-state .modal-btn {
+  margin-top: 1.25rem;
 }
 
 /* Library Grid (Artists/Albums). The parent .track-list-container has no side
@@ -465,37 +494,30 @@
    needs its own inset — matches .track-list-header's left/right padding. */
 .library-list-container {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 1.75rem 1.25rem;
   list-style: none;
-  padding: 0 2rem;
+  margin: 0;
+  padding: 1.5rem 2rem;
 }
 
 .library-list-item {
-  background: var(--fill-1);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  padding: 1.5rem;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
+  min-width: 0;
   cursor: pointer;
-  transition: all var(--transition-fast);
 }
 
-.library-list-item:hover {
-  background: var(--fill-hover);
-  transform: translateY(-4px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
-  border-color: rgba(255, 255, 255, 0.15);
+.library-list-item:hover .library-list-art {
+  filter: brightness(1.08);
 }
 
-.library-list-icon {
-  margin-bottom: 1rem;
+.library-list-item:hover .library-list-name {
   color: var(--accent-text);
-  display: flex;
-  filter: drop-shadow(0 0 12px var(--accent-softer));
+}
+
+.library-list-item:focus-visible {
+  outline-offset: 6px;
 }
 
 .library-list-art {
@@ -503,12 +525,13 @@
   aspect-ratio: 1 / 1;
   object-fit: cover;
   border-radius: var(--radius-md);
-  margin-bottom: 1rem;
+  margin-bottom: 0.65rem;
   display: block;
+  transition: filter var(--transition-fast);
 }
 
 .library-list-name {
-  font-size: 1rem;
+  font-size: 0.95rem;
   font-weight: 500;
   color: var(--text-1);
   line-height: 1.4;
@@ -516,4 +539,13 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+.library-list-sub {
+  margin-top: 0.1rem;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

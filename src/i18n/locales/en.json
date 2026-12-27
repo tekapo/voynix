@@ -11,7 +11,7 @@
   "sidebar": {
     "library": "Library",
     "allSongs": "All Songs",
-    "favorites": "Favorites",
+    "favorites": "Thumbs Up",
     "mostPlayed": "Most Played",
     "recentlyAdded": "Recently Added",
     "recentlyPlayed": "Recently Played",
@@ -42,8 +42,11 @@
     "gridView": "Grid view",
     "listView": "List view",
     "search": "Search",
-    "searchPlaceholder": "Search title, artist, album",
-    "clearSearch": "Clear search"
+    "searchPlaceholder": "Search this list",
+    "clearSearch": "Clear search",
+    "backTo": "Back to {{name}}",
+    "searchArtists": "Search artists",
+    "searchAlbums": "Search albums"
   },
   "player": {
     "shuffleOn": "Shuffle: on",
@@ -64,9 +67,10 @@
     "albumArtAlt": "Album Art",
     "playQueue": "Play queue",
     "lyrics": "Lyrics",
-    "volume": "Volume",
     "volumeLevel": "Volume level",
-    "seek": "Seek"
+    "seek": "Seek",
+    "mute": "Mute",
+    "unmute": "Unmute"
   },
   "trackList": {
     "podcastTitlePct": "Podcast — {{pct}}% played",
@@ -128,7 +132,8 @@
     "thumbUp": "Thumbs up",
     "removeThumbUp": "Remove thumbs up",
     "thumbDown": "Thumbs down",
-    "removeThumbDown": "Remove thumbs down"
+    "removeThumbDown": "Remove thumbs down",
+    "cover": "Cover Image"
   },
   "albumCoverPicker": {
     "title": "Find Album Cover",
@@ -346,7 +351,8 @@
     "resetAlbumCoverFailed": "Failed to reset album cover: {{error}}",
     "addArtistToPlaylistFailed": "Failed to add artist to playlist",
     "setArtistImageFailed": "Failed to set artist image: {{error}}",
-    "resetArtistImageFailed": "Failed to reset artist image: {{error}}"
+    "resetArtistImageFailed": "Failed to reset artist image: {{error}}",
+    "renamePlaylistFailed": "Failed to rename the playlist"
   },
   "appMenu": {
     "about": "About {{name}}",
@@ -372,7 +378,20 @@
     "helpManual": "Voynix User Manual",
     "helpWelcome": "Show Welcome Guide",
     "helpReport": "Report an Issue…",
-    "issuesUrl": "https://github.com/tekapo/voynix/issues/new/choose"
+    "issuesUrl": "https://github.com/tekapo/voynix/issues/new/choose",
+    "settings": "Settings…",
+    "newPlaylist": "New Playlist",
+    "newSmartPlaylist": "New Smart Playlist",
+    "addFolder": "Add Music Folder…",
+    "find": "Find",
+    "back": "Back",
+    "playback": "Playback",
+    "playPause": "Play/Pause",
+    "next": "Next",
+    "previous": "Previous",
+    "volumeUp": "Increase Volume",
+    "volumeDown": "Decrease Volume",
+    "mute": "Mute/Unmute"
   },
   "dock": {
     "playPause": "Play/Pause",
@@ -394,16 +413,17 @@
     "pairingCode": "Pairing code: {{code}}",
     "securityCode": "Security code: {{fingerprint}}",
     "securityCodeCheck": "Check this matches the phone before approving pairing.",
-    "noTranscodeWarningPre": "This machine can't transcode ALAC/AIFF/etc. (no",
-    "noTranscodeWarningPost": "— Wi-Fi sync only converts audio on macOS). Those files will sync to Android as-is and won't play there.",
     "pairedDevicesThisSession": "Paired devices this session: {{count}}",
-    "lastManifestFetch": "Last manifest fetch: {{when}}",
-    "lastStatsReceived": "Last stats received: {{when}}",
+    "lastManifestFetch": "Last sync: {{when}}",
+    "lastStatsReceived": "Last play history received: {{when}}",
     "convertingForAndroid": "Converting files for Android… {{done}}/{{total}}",
     "stopServer": "Stop Server",
     "serverStopped": "Server is currently stopped.",
     "startServer": "Start Server",
-    "never": "never"
+    "never": "never",
+    "renamePlaylist": "Rename Playlist",
+    "rename": "Rename",
+    "noTranscodeWarning": "This Mac can't convert ALAC, AIFF and similar files because the afconvert tool is missing. They sync to Android as they are and won't play there."
   },
   "update": {
     "title": "Voynix {{version}} is available",
@@ -453,7 +473,7 @@
     "kindOther": "Other",
     "rescanThisFolder": "Rescan this folder",
     "rescanFolder": "Rescan {{path}}",
-    "removeFolder": "Remove folder",
+    "removeFolder": "Remove folder…",
     "noFoldersYet": "No folders added yet.",
     "addFolder": "+ Add Folder",
     "rescanAll": "Rescan All",
@@ -479,7 +499,7 @@
     "formatAac": "AAC (smaller, lossy)",
     "formatFlac": "FLAC (lossless, larger)",
     "aacBitrate": "AAC bitrate:",
-    "transcodeHint": "Applies to files Android can't play natively. Changing this re-converts them on the next sync.",
+    "transcodeHint": "Applies to files Android can't play as they are. Changing this converts them again on the next sync.",
     "appName": "Voynix",
     "versionLabel": " — Version {{version}}",
     "userManual": "User manual",
@@ -565,7 +585,8 @@
     "editSmartPlaylist": "Edit Smart Playlist…",
     "syncToDevice": "Sync to Device",
     "resetManualOrder": "Reset Manual Order",
-    "deletePlaylist": "Delete Playlist"
+    "deletePlaylist": "Delete Playlist…",
+    "rename": "Rename…"
   },
   "selectionMenu": {
     "tracksSelected_one": "{{count}} track selected",
@@ -623,5 +644,30 @@
     "removeThumbUp": "Remove thumbs up",
     "thumbDown": "Thumbs down",
     "removeThumbDown": "Remove thumbs down"
+  },
+  "confirm": {
+    "deletePlaylistTitle": "Delete “{{name}}”?",
+    "removeFolderTitle": "Remove the folder “{{name}}”?",
+    "removeFolderPlaylist": "Its playlist “{{name}}” is deleted too.",
+    "cannotUndo": "This can't be undone. Your music files are not deleted.",
+    "leavesLibrary_other": "{{count, number}} songs that are in no other playlist also leave the library, along with their ratings.",
+    "leavesLibrary_one": "{{count}} song that is in no other playlist also leaves the library, along with its rating.",
+    "delete": "Delete",
+    "remove": "Remove"
+  },
+  "empty": {
+    "libraryTitle": "No music yet",
+    "libraryHint": "Choose the folder that holds your music. The files stay where they are.",
+    "noMatches": "Nothing matches “{{query}}” in this list",
+    "clearSearch": "Clear Search",
+    "favoritesTitle": "No thumbs-up songs yet",
+    "favoritesHint": "Give a song a thumbs up and it appears here.",
+    "playedTitle": "Nothing played yet",
+    "playedHint": "Songs appear here once you have listened to them.",
+    "playlistTitle": "This playlist is empty",
+    "playlistHint": "Use Add Songs above, or right-click a song and choose Add to Playlist.",
+    "smartTitle": "No songs match the rules",
+    "smartHint": "Right-click the playlist in the sidebar to edit its rules.",
+    "selectPlaylist": "Select a playlist."
   }
 }

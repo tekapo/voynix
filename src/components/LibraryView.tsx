@@ -24,8 +24,10 @@ interface LibraryViewProps {
     onItemContextMenu?: (e: React.MouseEvent, item: string, track: Track | null) => void;
     /** Album view only: names to mark with a star. */
     favorites?: ReadonlySet<string>;
+    /** Album view only: the line under the name (its artist). */
+    subtitleFor?: (item: string) => string | undefined;
     /** Shown instead of a blank page when there are no items. */
-    emptyText?: string;
+    empty?: React.ReactNode;
 }
 
 const THUMB_SIZE = 256;
@@ -58,13 +60,14 @@ export const ArtistThumb: React.FC<{ artist: string; className?: string; iconSiz
             : <ThumbPlaceholder name={artist} className={className} />;
     };
 
-export const LibraryView: React.FC<LibraryViewProps> = ({ viewMode, items, onItemClick, artFor, onItemContextMenu, favorites, emptyText }) => {
+export const LibraryView: React.FC<LibraryViewProps> = ({ viewMode, items, onItemClick, artFor, onItemContextMenu, favorites, subtitleFor, empty }) => {
     const { t } = useTranslation();
-    if (items.length === 0 && emptyText) return <div className="empty-state">{emptyText}</div>;
+    if (items.length === 0) return <>{empty}</>;
     return (
         <ul className="library-list-container">
             {items.map(item => {
                 const track = artFor?.(item) ?? null;
+                const subtitle = subtitleFor?.(item);
                 return (
                     <li
                         key={item}
@@ -78,6 +81,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({ viewMode, items, onIte
                                 ? <AlbumThumb track={track} />
                                 : <ThumbPlaceholder name={item} className="library-list-art" />}
                         <span className="library-list-name">{favorites?.has(item) && <AlbumFavoriteMark />}{viewMode === 'artists' && item === UNKNOWN_ARTIST ? t('common.unknownArtist') : item}</span>
+                        {subtitle && <span className="library-list-sub">{subtitle}</span>}
                     </li>
                 );
             })}

@@ -41,7 +41,10 @@ export type IconName =
     | 'fast-forward'
     | 'play'
     | 'pause'
+    | 'skip-previous'
+    | 'skip-next'
     | 'volume'
+    | 'volume-muted'
     | 'lyrics'
     | 'chevron-up'
     | 'chevron-down'
@@ -222,6 +225,11 @@ const ICONS: Record<IconName, IconDef> = {
     },
     play: { solid: true, body: <path d="M7 4l13 8L7 20V4z" /> },
     pause: { solid: true, body: <path d="M7 4h4v16H7zM13 4h4v16h-4z" /> },
+    'skip-previous': { solid: true, body: <path d="M5 5h2.5v14H5zM20 5v14L9 12z" /> },
+    'skip-next': { solid: true, body: <path d="M16.5 5H19v14h-2.5zM4 5v14l11-7z" /> },
+    'volume-muted': {
+        body: <path d="M11 5L6 9H3v6h3l5 4V5zM16 9.5l5 5M21 9.5l-5 5" />,
+    },
     volume: {
         body: <path d="M11 5L6 9H3v6h3l5 4V5zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11" />,
     },

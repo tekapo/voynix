@@ -82,12 +82,12 @@ describe("TrackContextMenu keyboard access", () => {
     });
 
     it("runs the focused item on Enter and on Space", () => {
-        const { menu, onGetInfo, onClose } = withInfo();
+        const { menu, onAddToQueue, onClose } = withInfo();
         fireEvent.keyDown(menu, { key: "Enter" });
-        expect(onGetInfo).toHaveBeenCalledWith(track);
+        expect(onAddToQueue).toHaveBeenCalledWith(track);
         expect(onClose).toHaveBeenCalledTimes(1);
         fireEvent.keyDown(menu, { key: " " });
-        expect(onGetInfo).toHaveBeenCalledTimes(2);
+        expect(onAddToQueue).toHaveBeenCalledTimes(2);
     });
 
     it("closes on Escape and Tab", () => {
@@ -114,5 +114,47 @@ describe("TrackContextMenu keyboard access", () => {
         rerender(<TrackContextMenu {...base} visible={false} />);
         expect(opener).toHaveFocus();
         opener.remove();
+    });
+});
+
+describe("TrackContextMenu submenus", () => {
+    const playlists = [
+        { id: "p1", name: "My Mix", type: "custom" as const, tracks: [] },
+        { id: "p2", name: "A Folder", type: "folder" as const, tracks: [] },
+    ];
+
+    it("keeps playlists and covers out of the top level until their submenu opens", () => {
+        const onAddToPlaylist = vi.fn();
+        const onClose = vi.fn();
+        render(<TrackContextMenu {...base} playlists={playlists} onAddToPlaylist={onAddToPlaylist} onClose={onClose} />);
+        expect(screen.queryByText("My Mix")).not.toBeInTheDocument();
+        fireEvent.click(screen.getByText("Add to Playlist"));
+        expect(screen.queryByText("A Folder")).not.toBeInTheDocument(); // only hand-made ones
+        fireEvent.click(screen.getByText("My Mix"));
+        expect(onAddToPlaylist).toHaveBeenCalledWith("p1", track);
+        expect(onClose).toHaveBeenCalled();
+    });
+
+    it("opens with → and goes back with ←, without closing the whole menu", () => {
+        const onClose = vi.fn();
+        render(<TrackContextMenu {...base} playlists={playlists} onClose={onClose} />);
+        const trigger = screen.getByText("Add to Playlist");
+        trigger.focus();
+        fireEvent.keyDown(trigger, { key: "ArrowRight" });
+        expect(screen.getByText("My Mix")).toHaveFocus();
+        fireEvent.keyDown(screen.getByText("My Mix"), { key: "ArrowLeft" });
+        expect(screen.queryByText("My Mix")).not.toBeInTheDocument();
+        expect(trigger).toHaveFocus();
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("checks the current kind", () => {
+        const onSetKind = vi.fn();
+        render(<TrackContextMenu {...base} onSetKind={onSetKind} />);
+        fireEvent.click(screen.getByText("Kind"));
+        expect(screen.getByText("Music").querySelector(".icon")).toBeInTheDocument();
+        expect(screen.getByText("Podcast").querySelector(".icon")).not.toBeInTheDocument();
+        fireEvent.click(screen.getByText("Podcast"));
+        expect(onSetKind).toHaveBeenCalledWith(track, "podcast");
     });
 });

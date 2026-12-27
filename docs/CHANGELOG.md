@@ -10,6 +10,11 @@ android-native/app/build.gradle.kts in one go.
 **Rule**: when you bump the version, add one entry at the top of this file
 (`## <version> — <YYYY-MM-DD>` followed by 1–3 bullets), written in English, and commit it together with the bump.
 
+## 0.47.0 — 2026-12-27
+- Mac: clicking a song while another plays only selects it, so the music no longer stops; double-click plays it. Deleting a playlist or removing a music folder asks first and says how many songs leave the library.
+- Mac: new Playback menu and shortcuts (⌘, ⌘N ⌘[ ⌘← ⌘→ ⌘↑ ⌘↓), playlist renaming, a Back button on artist and album pages, a mute button, shorter right-click menus, and a docked play queue you can reorder by dragging.
+- Mac: results show in Settings where you started them, and only failures are red. Better contrast, clearer empty views, artist names on album cards; the songs' Favorites list is now called Thumbs Up.
+
 ## 0.46.1 — 2026-12-25
 - "Reset Album Cover" now also removes the cover Voynix found online by itself, and doesn't fetch it again. The reset reaches Android on the next sync (update both devices).
 - Mac: the player shows an album's downloaded cover before playback starts, matching the album list.

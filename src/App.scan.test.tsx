@@ -366,7 +366,8 @@ describe("Remove folder", () => {
         await within(trackList()).findByText("Aurora");
 
         const dialog = await openSettingsFoldersTab();
-        fireEvent.click(within(dialog).getByRole("button", { name: "Remove folder" }));
+        fireEvent.click(within(dialog).getByRole("button", { name: "Remove folder…" }));
+        fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remove" }));
 
         await waitFor(async () => expect(await getScanFolders()).toHaveLength(0));
     });
@@ -381,7 +382,8 @@ describe("Remove folder", () => {
         await within(trackList()).findByText("Aurora");
 
         const dialog = await openSettingsFoldersTab();
-        fireEvent.click(within(dialog).getByRole("button", { name: "Remove folder" }));
+        fireEvent.click(within(dialog).getByRole("button", { name: "Remove folder…" }));
+        fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remove" }));
 
         await waitFor(() => expect(screen.queryByText("Rock Favorites")).not.toBeInTheDocument());
         // The removed playlist's own tracks are gone; the podcast playlist's are unaffected.

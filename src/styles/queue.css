@@ -1,44 +1,16 @@
 /* ==================
    Queue Panel
    ================== */
-.queue-overlay {
-  position: fixed;
-  inset: 0;
-  background: var(--scrim);
-  backdrop-filter: blur(2px);
-  z-index: 300;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--transition-fast);
-}
-
-.queue-overlay.visible {
-  opacity: 1;
-  pointer-events: auto;
-}
-
+/* Docked column to the right of the track list, like the lyrics panel. */
 .queue-panel {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 340px;
-  max-width: 88vw;
-  /* Clear the status bar / notch when the panel goes full-height on mobile. */
-  padding-top: env(safe-area-inset-top);
-  background: var(--surface-panel);
-  backdrop-filter: blur(20px);
-  border-left: 1px solid var(--fill-3);
-  box-shadow: -10px 0 50px var(--scrim);
-  z-index: 301;
+  width: 320px;
+  flex-shrink: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  transform: translateX(100%);
-  transition: transform var(--transition-fast);
-}
-
-.queue-panel.open {
-  transform: translateX(0);
+  padding-bottom: calc(var(--player-height) + 12px);
+  background: var(--surface-panel);
+  border-left: 1px solid var(--fill-3);
 }
 
 .queue-panel-header {
@@ -138,6 +110,18 @@
   color: var(--text-3);
 }
 
+.queue-row.is-dragging {
+  opacity: 0.4;
+}
+
+.queue-row.drop-above {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.queue-row.drop-below {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
 .queue-row.is-current {
   background: var(--accent-row);
 }
@@ -152,6 +136,13 @@
   align-items: center;
   gap: 0.1rem;
   flex-shrink: 0;
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+
+.queue-row:hover .queue-row-actions,
+.queue-row:focus-within .queue-row-actions {
+  opacity: 1;
 }
 
 .queue-mini-btn {
@@ -180,8 +171,16 @@
 
 @media (max-width: 768px) {
   .queue-panel {
+    position: fixed;
+    inset: 0;
     width: 100%;
-    max-width: none;
+    border-left: 0;
+    z-index: var(--z-queue);
+    padding: env(safe-area-inset-top) 0 var(--player-height-mobile);
+  }
+
+  .queue-row-actions {
+    opacity: 1;
   }
 
   .queue-mini-btn {

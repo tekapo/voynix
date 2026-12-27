@@ -53,40 +53,93 @@
   color: var(--menu-selection-text);
 }
 
-.error-banner {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  background: var(--danger-strong);
-  color: white;
-  padding: 0.75rem;
-  text-align: center;
-  font-size: 0.9rem;
-  font-weight: 500;
-  border-radius: var(--radius-sm);
-  margin: 1rem 2rem 0;
+.context-menu-item.is-open:not(:hover) {
+  background: var(--fill-active);
 }
 
-.error-banner-text {
+.context-menu-item.disabled {
+  color: var(--text-3);
+  cursor: default;
+}
+
+.context-menu-item.disabled:hover {
+  background: none;
+  color: var(--text-3);
+}
+
+.context-menu-item.is-danger:not(:hover) {
+  color: var(--danger);
+}
+
+.context-menu-submenu {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.context-menu-flyout {
+  max-width: 280px;
+}
+
+.context-menu-flyout .context-menu-item {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Result of something the user did (NoticeBanner.tsx). Only a failure is red. */
+.notice-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 1rem 2rem 0;
+  padding: 0.65rem 0.75rem 0.65rem 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+  color: var(--text-1);
+  font-size: 0.9rem;
+}
+
+.notice-banner.is-success > .icon {
+  color: var(--accent-text);
+}
+
+.notice-banner.is-error {
+  border-color: transparent;
+  background: var(--danger-fill);
+  color: #fff;
+}
+
+.notice-banner-text {
   flex: 1;
 }
 
-.error-banner-dismiss {
+.settings-modal .notice-banner,
+.welcome-modal .notice-banner {
+  flex-shrink: 0;
+  margin: 1rem 0 0;
+  text-align: left;
+}
+
+.settings-modal .modal-actions {
+  margin-top: 1rem;
+}
+
+.notice-banner-dismiss {
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: none;
-  border: none;
-  color: white;
+  color: inherit;
   opacity: 0.8;
   cursor: pointer;
-  padding: 0.15rem;
-  border-radius: var(--radius-sm);
+  padding: 0.35rem;
+  border-radius: var(--radius-xs);
 }
 
-.error-banner-dismiss:hover {
+.notice-banner-dismiss:hover {
   opacity: 1;
-  background: rgba(255, 255, 255, 0.15);
+  background: var(--fill-active);
 }

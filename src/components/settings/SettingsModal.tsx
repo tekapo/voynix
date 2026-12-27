@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import type { RemoteAccess } from '../../hooks/useRemoteServer';
+import type { Notice } from '../../notice';
+import { NoticeBanner } from '../NoticeBanner';
 import { Portal } from '../Portal';
 import { RemoteAccessSection } from '../RemoteAccessSection';
 import { AboutTab, useAboutInfo, type AboutTabProps } from './AboutTab';
@@ -17,6 +19,9 @@ type SettingsModalProps = {
     /** Tab to switch to whenever the modal opens (e.g. 'about' from the app menu). */
     initialTab?: SettingsTab;
     onClose: () => void;
+    /** Result of an action started here; the main window's banner is behind this dialog. */
+    notice?: Notice | null;
+    onDismissNotice?: () => void;
     /** Remote (Alexa) API — see useRemoteServer.ts. Omitted: the Remote tab is hidden. */
     remote?: RemoteAccess;
 } & GeneralTabProps
@@ -29,6 +34,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     isOpen,
     initialTab,
     onClose,
+    notice = null,
+    onDismissNotice = () => {},
     remote,
     libraryStats,
     onShowWelcome,
@@ -112,6 +119,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     )}
                 </div>
                 </div>
+
+                {/* Always mounted, like the main window's, so the text is announced. */}
+                <div className="sr-only" role="status" aria-live="polite">{notice?.text}</div>
+                {notice && <NoticeBanner notice={notice} onDismiss={onDismissNotice} />}
 
                 <div className="modal-actions">
                     <button type="button" className="modal-btn confirm" onClick={onClose}>{t('settings.close')}</button>

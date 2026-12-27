@@ -55,7 +55,8 @@
 
   /* ---- Danger -------------------------------------------------------- */
   --danger: #cf6679;
-  --danger-strong: rgba(207, 102, 121, 0.9);
+  /* Behind white text (4.5:1 or more). */
+  --danger-fill: #b0394f;
   --danger-soft: rgba(207, 102, 121, 0.4);
 
   /* ---- Text --------------------------------------------------------- */
@@ -113,7 +114,6 @@
   --z-overlay: 90;
   --z-sidebar: 100;
   --z-player: 200;
-  --z-queue-overlay: 300;
   --z-queue: 301;
   --z-modal: 2000;
   --z-menu: 3000;
@@ -126,7 +126,9 @@
   --confirm-hover: #fff;
   --glow: rgba(255, 255, 255, 0.2);
   --glow-strong: rgba(255, 255, 255, 0.4);
-  --title-gradient: linear-gradient(to right, #fff, #aaa);
+  /* Unplayed part of the seek bar: 3:1 against the bar. */
+  --seek-rail: rgba(255, 255, 255, 0.36);
+  --seek-fill: var(--accent);
   --art-placeholder: linear-gradient(135deg, #333, #555);
   --art-placeholder-fg: rgba(255, 255, 255, 0.5);
   --surface-inset: rgba(0, 0, 0, 0.2);
@@ -182,12 +184,12 @@
   --hero-btn-text: #fff;
 
   --danger: #b3263e;
-  --danger-strong: rgba(179, 38, 62, 0.92);
+  --danger-fill: #b3263e;
   --danger-soft: rgba(179, 38, 62, 0.3);
 
   --text-1: #1b1a1d;
   --text-2: rgba(27, 26, 29, 0.78);
-  --text-3: rgba(27, 26, 29, 0.62);
+  --text-3: rgba(27, 26, 29, 0.66);
 
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.12);
   --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.15);
@@ -197,7 +199,8 @@
   --confirm-hover: #000;
   --glow: rgba(0, 0, 0, 0.15);
   --glow-strong: rgba(0, 0, 0, 0.25);
-  --title-gradient: linear-gradient(to right, #1b1a1d, #6b6870);
+  --seek-rail: rgba(0, 0, 0, 0.45);
+  --seek-fill: var(--accent-strong);
   --art-placeholder: linear-gradient(135deg, #d8d4cf, #c2bdb7);
   --art-placeholder-fg: rgba(0, 0, 0, 0.4);
   --surface-inset: rgba(0, 0, 0, 0.04);

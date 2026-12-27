@@ -291,7 +291,7 @@ export const SmartPlaylistModal: React.FC<SmartPlaylistModalProps> = ({
                     </p>
                 </div>
 
-                {error && <div className="error-banner info-modal-error">{error}</div>}
+                {error && <div className="notice-banner is-error info-modal-error">{error}</div>}
 
                 <div className="info-modal-footer">
                     {confirmDiscard ? (

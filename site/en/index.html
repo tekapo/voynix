@@ -44,7 +44,7 @@
 <ul>
   <li><strong>Playback</strong>: scans local music files (mp3, m4a, flac) into a library of artists, albums and playlists. Gapless playback on both Mac and Android</li>
   <li><strong>Playlists</strong>: regular playlists, plus smart playlists that collect tracks by genre, artist, play count, date added, thumbs up and more. Most Played, Recently Added and Recently Played are built in</li>
-  <li><strong>Ratings</strong>: give any track a thumbs up (it joins the Favorites list) or a thumbs down. Thumbs-down songs are hidden from Most Played, Recently Added and Recently Played; turn this off in Settings → Library on the Mac, or in Settings on Android</li>
+  <li><strong>Ratings</strong>: give any track a thumbs up (it joins the Thumbs Up list; called Favorites on Android) or a thumbs down. Thumbs-down songs are hidden from Most Played, Recently Added and Recently Played; turn this off in Settings → Library on the Mac, or in Settings on Android</li>
   <li><strong>Favorite albums</strong>: mark an album as a favorite from its right-click menu or the star on its page (Mac), or the star on its page (Android), then switch the Albums view to Favorites to see only those. The mark belongs to the album and leaves its songs' ratings alone. Android Auto lists them under Library → Favorite Albums</li>
   <li><strong>Skips</strong>: pressing Next before a play counts (30 seconds or half the track) records a skip; podcasts are not counted. Often-skipped songs are hidden from Most Played, Recently Added and Recently Played (by default, 3 or more skips and more skips than plays; thumbs-up songs are never hidden). Change the number, the "more skips than plays" condition or turn it off in Settings → Library on the Mac, or in Settings on Android. The count appears in Get Info on the Mac and on the track rows on Android</li>
   <li><strong>Editing track info</strong>: "Get Info…" edits titles and tags per track, album or artist. Artist images can be fetched automatically</li>
@@ -75,9 +75,9 @@
 
 <h2 id="start">Getting started</h2>
 <h3>Adding music (Mac)</h3>
-<p>In the sidebar, choose <strong>＋ New → Add Music Folder…</strong> and pick a folder; scanning starts right away. In <strong>Settings → Music Folders</strong> you can rescan (Rescan All) and import an iTunes library (Import iTunes Library…).</p>
+<p>In the sidebar, choose <strong>＋ New → Add Music Folder…</strong> and pick a folder; scanning starts right away. In <strong>Settings → Music Folders</strong> you can rescan (Rescan All) and import an iTunes library (Import iTunes Library…). Removing a folder there also deletes its playlist, after asking first; the music files are not deleted.</p>
 <h3>Library, playlists and podcasts</h3>
-<p>Browse by artist, album or playlist. Each one opens with a header showing its cover, song count and total time, and Play and Shuffle buttons. Create playlists from the sidebar. An empty regular playlist shows an <strong>Add Songs</strong> button in its header: search the library, tick the songs you want and add them (smart playlists collect their songs by their rules, so they don't have it). Smart playlists are created and edited on the Mac only and reach Android as regular playlists. On the Mac, open a regular playlist, right-click a track and choose <strong>Remove from Playlist</strong> to take it out of that playlist (multi-select works too; it stays in your library).</p>
+<p>Browse by artist, album or playlist. Each one opens with a header showing its cover, song count and total time, and Play and Shuffle buttons. Create playlists from the sidebar. An empty regular playlist shows an <strong>Add Songs</strong> button in its header: search the library, tick the songs you want and add them (smart playlists collect their songs by their rules, so they don't have it). Smart playlists are created and edited on the Mac only and reach Android as regular playlists. On the Mac, open a regular playlist, right-click a track and choose <strong>Remove from Playlist</strong> to take it out of that playlist (multi-select works too; it stays in your library). To rename a playlist, right-click it in the sidebar and choose <strong>Rename…</strong>. Deleting a playlist asks first: songs that are in no other playlist also leave the library, along with their ratings, but the music files are not deleted.</p>
 <figure><img src="../img/en-hero-dark.png" alt="A playlist on Mac, opening with its cover, song count, total time and Play and Shuffle buttons" loading="lazy"><figcaption>A playlist on Mac, opening with its cover, song count, total time and Play and Shuffle buttons</figcaption></figure>
 <h3>Podcasts</h3>
 <p>To treat tracks as podcasts, right-click a playlist or music folder in the sidebar and choose <strong>Kind → Podcast</strong> (other choices: Music, Other). Podcasts offer speed control (0.8–2.0x) and ±10-second skip. With the "Don't shuffle Podcast playlists" setting on the Mac (and "Don't shuffle podcasts" on Android), podcast playlists play in order instead of being shuffled.</p>
@@ -86,8 +86,8 @@
 <figure class="phone"><img src="../img/en-android-songs.png" alt="All songs on Android, synced from the Mac" loading="lazy"><figcaption>All songs on Android, synced from the Mac</figcaption></figure>
 
 <h3>Changing album covers (Mac)</h3>
-<p>Right-click an album or a track and choose <strong>Set Album Cover…</strong> to use an image of your own (PNG or JPEG), or <strong>Find Album Cover…</strong> to pick one from online results. Either way the cover applies to every track on the album, and your music files are not changed. Tracks by different artists, as on a soundtrack, count as one album when they share the album name and either the folder or the album artist. The cover also reaches Android when you sync. <strong>Reset Album Cover</strong> removes both the cover you set and any cover Voynix found online by itself, leaving the image in your music files (or a placeholder if there is none).</p>
-<p><strong>Embed Image in Song File…</strong>, in a track's right-click menu, rewrites the music file of that one track. Use it when you want other players to show the same image. It replaces any image already in the file, and Voynix can't undo it. If the album has a cover set with Set Album Cover… or Find Album Cover…, Voynix shows that cover instead.</p>
+<p>Right-click an album or a track and choose <strong>Cover Image → Set Album Cover…</strong> to use an image of your own (PNG or JPEG), or <strong>Find Album Cover…</strong> to pick one from online results. Either way the cover applies to every track on the album, and your music files are not changed. Tracks by different artists, as on a soundtrack, count as one album when they share the album name and either the folder or the album artist. The cover also reaches Android when you sync. <strong>Reset Album Cover</strong> removes both the cover you set and any cover Voynix found online by itself, leaving the image in your music files (or a placeholder if there is none).</p>
+<p><strong>Cover Image → Embed Image in Song File…</strong>, in a track's right-click menu, rewrites the music file of that one track. Use it when you want other players to show the same image. It replaces any image already in the file, and Voynix can't undo it. If the album has a cover set with Set Album Cover… or Find Album Cover…, Voynix shows that cover instead.</p>
 
 <h3>Version and help (Mac)</h3>
 <p><strong>Voynix menu → About Voynix</strong> opens the About tab of Settings: the version, library totals (tracks, artists, albums), the user manual, the welcome guide, open-source licenses and Ko-fi. The <strong>Help</strong> menu also opens the user manual, the welcome guide and the issue reporter (GitHub).</p>
@@ -95,7 +95,7 @@
 <h2 id="sync">Wi-Fi sync between Mac and Android</h2>
 <div class="note">Both devices must be on the same Wi-Fi network.</div>
 <h3>What gets synced</h3>
-<p>Only what you mark for sync is sent. In the Mac sidebar, <strong>right-click a playlist (or a Library item: All Songs, Favorites, Most Played, Recently Added or Recently Played) and choose "Sync to Device"</strong>; a sync mark appears next to it. Playlists are created on Android as they are on the Mac, and the tracks they contain are copied. If nothing is marked, Android receives no songs. Play history, skips, ratings (thumbs up/down) and favorite albums sync both ways. On Android, the <strong>Sync song files</strong> switch on the sync screen (on by default) controls the song files: turn it off to sync only playlists, play history, skips, ratings and podcast positions, with no song file downloaded or deleted.</p>
+<p>Only what you mark for sync is sent. In the Mac sidebar, <strong>right-click a playlist (or a Library item: All Songs, Thumbs Up, Most Played, Recently Added or Recently Played) and choose "Sync to Device"</strong>; a sync mark appears next to it. Playlists are created on Android as they are on the Mac, and the tracks they contain are copied. If nothing is marked, Android receives no songs. Play history, skips, ratings (thumbs up/down) and favorite albums sync both ways. On Android, the <strong>Sync song files</strong> switch on the sync screen (on by default) controls the song files: turn it off to sync only playlists, play history, skips, ratings and podcast positions, with no song file downloaded or deleted.</p>
 <h3>Pairing</h3>
 <ol>
   <li>On the Mac, click the sync button at the bottom left of the sidebar. The sync server starts automatically when Voynix launches (you can turn this off in <strong>Settings → Sync → "Start sync server automatically"</strong>; then start it from this window). A QR code, the server URL, the pairing code and a security code are shown.</li>
@@ -136,10 +136,16 @@
   <tr><th>Key</th><th>Action</th></tr>
   <tr><td>Space</td><td>Play / pause</td></tr>
   <tr><td>← / →</td><td>Previous / next track (±10 seconds while playing a podcast)</td></tr>
+  <tr><td>⌘← / ⌘→</td><td>Previous / next track</td></tr>
+  <tr><td>⌘↑ / ⌘↓</td><td>Volume up / down</td></tr>
+  <tr><td>⌘N / ⌥⌘N</td><td>New playlist / new smart playlist</td></tr>
+  <tr><td>⌘[</td><td>Back from an artist or album to the grid</td></tr>
+  <tr><td>⌘,</td><td>Open Settings</td></tr>
   <tr><td>⌘F</td><td>Focus the search field</td></tr>
   <tr><td>Escape</td><td>Clear focus; close a dialog</td></tr>
   <tr><td>⌘S</td><td>Save, in dialogs that edit track, album or smart-playlist details</td></tr>
 </table>
+<p>While a song is playing, a single click on another song only selects it; double-click to play it. The same actions are in the menu bar.</p>
 <p>The Dock right-click menu is also supported. The Mac media keys (play/pause, next, previous) work too, and the playing track and its cover appear in the macOS Now Playing display in Control Center.</p>
 
 <h2 id="backup">Backup and restore</h2>

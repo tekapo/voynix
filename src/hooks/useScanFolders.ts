@@ -23,6 +23,7 @@ import {
   setFolderDefaultKind,
   setPlaylistTrackOrder,
 } from "../db";
+import type { Notify } from "../notice";
 import { restoreManualOrder } from "../playlistOrder";
 import { Playlist, ScanFolder, ScanResult, Track, TrackKind, ViewMode } from "../types";
 
@@ -36,6 +37,7 @@ interface UseScanFoldersParams {
    *  the playlist context menu; the rollback paths depend on that. */
   deletePlaylist: (id: string) => Promise<void>;
   setError: (message: string | null) => void;
+  notify: Notify;
 }
 
 /**
@@ -51,6 +53,7 @@ export function useScanFolders({
   setViewMode,
   deletePlaylist,
   setError,
+  notify,
 }: UseScanFoldersParams) {
   const [scanFolders, setScanFolders] = useState<ScanFolder[]>([]);
   const [isScanning, setIsScanning] = useState(false);
@@ -188,6 +191,9 @@ export function useScanFolders({
 
   // "3 files not downloaded" note appended to a successful scan message.
   const cloudNote = (n: number) => (n > 0 ? i18n.t("scanFolders.cloudNote", { count: n }) : "");
+  // Files left in the cloud need the user to act, so that message stays up.
+  const notifyDone = (key: "scanFolders.folderAdded" | "scanFolders.rescanComplete" | "scanFolders.libraryImported", skippedCloud: number) =>
+    notify(i18n.t(key, { cloudNote: cloudNote(skippedCloud) }), skippedCloud > 0 ? "info" : "success");
 
   // Scan a folder, create its playlist, and register it in scan_folders —
   // the part of handleAddScanFolder that doesn't involve a file-picker
@@ -197,7 +203,7 @@ export function useScanFolders({
   async function registerFolder(path: string, defaultKind?: TrackKind): Promise<{ playlistId: string; result: ScanResult } | null> {
     const result = await scanWithCache("scan_music_dir", { directory: path });
     if (result.cancelled) {
-      setError(i18n.t("scanFolders.scanCancelled"));
+      notify(i18n.t("scanFolders.scanCancelled"), "info");
       return null;
     }
     const playlistId = await addPlaylist(result, folderName(path), 'folder');
@@ -220,7 +226,7 @@ export function useScanFolders({
       if (!selected || typeof selected !== "string") return;
 
       if (scanFolders.some(f => f.path === selected)) {
-        setError(i18n.t("scanFolders.alreadyRegistered"));
+        notify(i18n.t("scanFolders.alreadyRegistered"), "info");
         return;
       }
 
@@ -228,7 +234,7 @@ export function useScanFolders({
       const registered = await registerFolder(selected);
       if (!registered) return;
       await refreshScanFolders();
-      setError(registered.result.skipped_cloud > 0 ? i18n.t("scanFolders.folderAdded", { cloudNote: cloudNote(registered.result.skipped_cloud) }) : null);
+      notifyDone("scanFolders.folderAdded", registered.result.skipped_cloud);
     } catch (err) {
       console.error("Failed to add scan folder:", err);
       setError(i18n.t("scanFolders.addFolderFailed", { error: String(err) }));
@@ -290,11 +296,8 @@ export function useScanFolders({
       }
       await refreshScanFolders();
       await refreshPlaylists();
-      setError(
-        cancelled ? i18n.t("scanFolders.rescanCancelledAll")
-          : skippedCloud > 0 ? i18n.t("scanFolders.rescanComplete", { cloudNote: cloudNote(skippedCloud) })
-          : null,
-      );
+      if (cancelled) notify(i18n.t("scanFolders.rescanCancelledAll"), "info");
+      else notifyDone("scanFolders.rescanComplete", skippedCloud);
     } catch (err) {
       console.error("Failed to rescan folders:", err);
       setError(i18n.t("scanFolders.rescanFailed", { error: String(err) }));
@@ -313,11 +316,8 @@ export function useScanFolders({
       const result = await rescanFolder(folder);
       await refreshScanFolders();
       await refreshPlaylists();
-      setError(
-        result.cancelled ? i18n.t("scanFolders.rescanCancelledOne")
-          : result.skipped_cloud > 0 ? i18n.t("scanFolders.rescanComplete", { cloudNote: cloudNote(result.skipped_cloud) })
-          : null,
-      );
+      if (result.cancelled) notify(i18n.t("scanFolders.rescanCancelledOne"), "info");
+      else notifyDone("scanFolders.rescanComplete", result.skipped_cloud);
     } catch (err) {
       console.error("Failed to rescan folder:", err);
       setError(i18n.t("scanFolders.rescanFailed", { error: String(err) }));
@@ -349,12 +349,12 @@ export function useScanFolders({
     try {
       const result = await scanWithCache("import_itunes_xml", { xmlPath: path });
       if (result.cancelled) {
-        setError(i18n.t("scanFolders.importCancelled"));
+        notify(i18n.t("scanFolders.importCancelled"), "info");
         return;
       }
       const name = path.split(/[/\\]/).pop() || "iTunes XML";
-      await addPlaylist(result, name, 'xml');
-      setError(result.skipped_cloud > 0 ? i18n.t("scanFolders.libraryImported", { cloudNote: cloudNote(result.skipped_cloud) }) : null);
+      if (!await addPlaylist(result, name, 'xml')) return;
+      notifyDone("scanFolders.libraryImported", result.skipped_cloud);
     } catch (err) {
       console.error("Failed to import XML:", err);
       setError(i18n.t("scanFolders.importXmlFailed", { error: String(err) }));

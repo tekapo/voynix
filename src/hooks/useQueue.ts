@@ -1,7 +1,7 @@
 import { Dispatch, MutableRefObject, SetStateAction, useEffect, useRef, useState } from "react";
 import i18n from "../i18n";
 import { PlayerEngine, toEngineTrack } from "../player/engine";
-import { buildOrder, effectiveShuffle, peekNext, removeUpcoming, RepeatMode, reorderUpcoming, stepOrder } from "../queue";
+import { buildOrder, effectiveShuffle, moveUpcoming, peekNext, removeUpcoming, RepeatMode, reorderUpcoming, stepOrder } from "../queue";
 import { Track } from "../types";
 
 export interface UseQueueParams {
@@ -189,6 +189,9 @@ export function useQueue({
     const moveInQueue = (pos: number, dir: 1 | -1) =>
         setOrder(prev => reorderUpcoming(prev, orderPos, pos, dir));
 
+    const dragInQueue = (from: number, to: number) =>
+        setOrder(prev => moveUpcoming(prev, orderPos, from, to));
+
     const removeFromQueue = (pos: number) =>
         setOrder(prev => removeUpcoming(prev, orderPos, pos));
 
@@ -289,6 +292,7 @@ export function useQueue({
         addToQueue,
         addCollectionToQueue,
         moveInQueue,
+        dragInQueue,
         removeFromQueue,
         toggleShuffle,
         updateEngineNext,

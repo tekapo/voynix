@@ -126,6 +126,17 @@ export function reorderUpcoming(
 }
 
 /**
+ * Move the upcoming entry at `from` to `to` (drag & drop in the queue panel).
+ * Like reorderUpcoming, only positions after the cursor can move or be moved to.
+ */
+export function moveUpcoming(order: number[], orderPos: number, from: number, to: number): number[] {
+    if (from === to || Math.min(from, to) <= orderPos || Math.max(from, to) >= order.length) return order;
+    const next = order.slice();
+    next.splice(to, 0, ...next.splice(from, 1));
+    return next;
+}
+
+/**
  * Drop the upcoming entry at `at` from the play order — the queue panel's ✕
  * button. Played history and the current track can't be removed. The removal
  * lasts the current pass only: a repeat-"all" wrap deals a fresh permutation

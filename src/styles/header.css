@@ -90,12 +90,31 @@
 .view-title {
   font-size: 1.25rem;
   font-weight: 600;
-  background: var(--title-gradient);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--text-1);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Back from an album / artist to the grid it was opened from. */
+.header-back {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: -0.5rem;
+  padding: 0.35rem 0.75rem 0.35rem 0.35rem;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  font-size: var(--fs-md);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.header-back:hover {
+  background: var(--fill-hover);
+  color: var(--text-1);
 }
 
 /* Magnifier that expands the search field on phone widths. Desktop keeps the

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildOrder, cycleRepeat, effectiveShuffle, isPodcastQueue, peekNext, removeUpcoming, reorderUpcoming, stepOrder } from "./queue";
+import { buildOrder, cycleRepeat, effectiveShuffle, isPodcastQueue, moveUpcoming, peekNext, removeUpcoming, reorderUpcoming, stepOrder } from "./queue";
 
 /** Deterministic LCG so a "shuffle" is reproducible in tests. */
 const lcg = (seed: number) => () => {
@@ -273,5 +273,19 @@ describe("peekNext", () => {
 
     it("repeat one on an empty order is still null", () => {
         expect(peekNext(0, [], { repeat: "one", shuffled: false })).toBeNull();
+    });
+});
+
+describe("moveUpcoming", () => {
+    it("moves an entry up or down among the upcoming ones", () => {
+        expect(moveUpcoming([0, 1, 2, 3, 4], 0, 4, 1)).toEqual([0, 4, 1, 2, 3]);
+        expect(moveUpcoming([0, 1, 2, 3, 4], 0, 1, 3)).toEqual([0, 2, 3, 1, 4]);
+    });
+
+    it("never touches the current or played entries", () => {
+        const order = [0, 1, 2, 3];
+        expect(moveUpcoming(order, 1, 3, 1)).toBe(order);
+        expect(moveUpcoming(order, 1, 0, 2)).toBe(order);
+        expect(moveUpcoming(order, 1, 2, 4)).toBe(order);
     });
 });

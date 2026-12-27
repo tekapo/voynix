@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import i18n from "../i18n";
-import { collectionMeta } from "./LibraryColumns";
+import { collectionMeta } from "../collectionMeta";
 import { Track } from "../types";
 
 /** `count` songs that add up to `minutes` minutes (spread evenly; the first carries the rest). */

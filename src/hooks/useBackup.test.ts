@@ -43,6 +43,7 @@ function setup(scanFolders: { path: string }[] = []) {
     setIsScanning: vi.fn(),
     onCoversImported: vi.fn(),
     setError: vi.fn(),
+    notify: vi.fn(),
   };
   const { result } = renderHook(() => useBackup(params));
   return { params, ...result.current };
@@ -197,7 +198,8 @@ describe("handleExportBackup", () => {
     expect(path).toBe("/tmp/out.zip");
     const { unzipSync } = await import("fflate");
     expect(Object.keys(unzipSync(bytes)).sort()).toEqual(["backup.json", "images/a.jpg"]);
-    expect(params.setError).toHaveBeenCalledTimes(1);
+    expect(params.notify).toHaveBeenCalledWith(expect.any(String), "success");
+    expect(params.setError).not.toHaveBeenCalled();
   });
 
   it("reports a write failure", async () => {

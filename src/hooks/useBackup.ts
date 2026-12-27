@@ -13,6 +13,7 @@ import {
   importSettings,
   setPlaylistTrackOrder,
 } from "../db";
+import type { Notify } from "../notice";
 import { restoreManualOrder } from "../playlistOrder";
 import type { ScanFolder, TrackKind } from "../types";
 
@@ -35,6 +36,7 @@ interface UseBackupParams {
   /** Called after cover/artist images were imported so cached art re-renders. */
   onCoversImported?: () => void;
   setError: (message: string | null) => void;
+  notify: Notify;
 }
 
 /**
@@ -54,6 +56,7 @@ export function useBackup({
   setIsScanning,
   onCoversImported,
   setError,
+  notify,
 }: UseBackupParams) {
   const handleExportBackup = async () => {
     try {
@@ -74,7 +77,7 @@ export function useBackup({
       const entries: Zippable = { "backup.json": strToU8(JSON.stringify(backup, null, 2)) };
       for (const [file, bytes] of images) entries[file] = [bytes, { level: 0 }];
       await writeFile(path, zipSync(entries));
-      setError(i18n.t("backup.exportSucceeded"));
+      notify(i18n.t("backup.exportSucceeded"), "success");
     } catch (err) {
       console.error("Failed to export backup:", err);
       setError(i18n.t("backup.exportFailed", { error: String(err) }));
@@ -153,14 +156,15 @@ export function useBackup({
       await refreshScanFolders();
       await refreshPlaylists();
 
-      setError(i18n.t("backup.importSucceeded", {
+      // Counts worth reading, so it stays until dismissed.
+      notify(i18n.t("backup.importSucceeded", {
         playlistsAdded: added,
         playlistsSkipped: skipped,
         foldersAdded,
         foldersSkipped,
         missingTracks,
         imagesAdded: artistImagesAdded + albumCoversAdded,
-      }));
+      }), "info");
     } catch (err) {
       if (err instanceof BackupParseError) {
         console.error("Failed to import backup:", err);
