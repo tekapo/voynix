@@ -76,7 +76,7 @@ import kotlinx.coroutines.withContext
  * [LocalBinder] since it's always in-process.
  *
  * The browse tree has 6 top-level folders, matching the phone app's home
- * (HomeScreen.kt): 曲/お気に入り/よく再生 are the static folders resolved by
+ * (HomeScreen.kt): 曲/高評価/よく再生 are the static folders resolved by
  * [browseTreeChildren], アーティスト/アルバム are name lists whose leaves route
  * back through the same function, and プレイリスト is resolved straight from
  * [com.voynix.data.db.PlaylistDao] (see onGetChildren). A podcast "show" is
@@ -595,7 +595,7 @@ class PlaybackService : MediaLibraryService() {
                     // that limit. ホーム is a grid of every playlist (music and
                     // podcast alike — a podcast "show" is just a playlist whose
                     // kind is "podcast", so there's no separate Podcasts tab);
-                    // ライブラリ groups 曲/アーティスト/アルバム/お気に入り/よく再生
+                    // ライブラリ groups 曲/アーティスト/アルバム/高評価/よく再生
                     // one level deeper, and プレイリスト is the same playlists
                     // as a list instead of a grid.
                     parentId == ROOT_ID -> listOf(

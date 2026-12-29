@@ -9,7 +9,7 @@
     <string name="home_songs">Songs</string>
     <string name="home_artists">Artists</string>
     <string name="home_albums">Albums</string>
-    <string name="home_favorites">Favorites</string>
+    <string name="home_favorites">Thumbs Up</string>
     <string name="home_most_played">Most Played</string>
     <string name="home_recently_added">Recently Added</string>
     <string name="home_recently_played">Recently Played</string>
@@ -160,7 +160,7 @@
     <string name="sync_syncing">Syncing...</string>
     <string name="sync_now">Sync now</string>
     <string name="sync_files">Sync song files</string>
-    <string name="sync_files_detail">Turn off to sync only playlists, play history, favorites and podcast positions</string>
+    <string name="sync_files_detail">Turn off to sync only playlists, play history, ratings, favorite albums and podcast positions</string>
     <string name="sync_skipped_files">%1$d songs will be added the next time song files are synced</string>
     <string name="sync_auto_sync">Auto-sync</string>
     <string name="sync_auto_sync_detail">Sync automatically about every 6 hours when the Mac is on this Wi-Fi</string>
@@ -193,7 +193,7 @@
     <string name="settings_skip_min">Minimum skips</string>
     <string name="settings_skip_min_value">%1$d or more skips</string>
     <string name="settings_skip_more_than_plays">Only when skips outnumber plays</string>
-    <string name="auto_favorites">Favorites</string>
+    <string name="auto_favorites">Thumbs Up</string>
     <string name="auto_favorite_albums">Favorite Albums</string>
     <string name="auto_most_played">Most Played</string>
     <string name="auto_recently_added">Recently Added</string>
