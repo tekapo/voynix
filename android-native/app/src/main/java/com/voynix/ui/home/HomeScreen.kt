@@ -30,7 +30,7 @@ import androidx.compose.material.icons.filled.Podcasts
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -134,7 +134,7 @@ fun HomeScreen(
                 item { HomeRow(Icons.Filled.LibraryMusic, stringResource(R.string.home_songs)) { onNavigate(Route.Songs) } }
                 item { HomeRow(Icons.Filled.Person, stringResource(R.string.home_artists)) { onNavigate(Route.Artists) } }
                 item { HomeRow(Icons.Filled.Album, stringResource(R.string.home_albums)) { onNavigate(Route.Albums) } }
-                item { HomeRow(Icons.Filled.Star, stringResource(R.string.home_favorites)) { onNavigate(Route.Favorites) } }
+                item { HomeRow(Icons.Filled.ThumbUp, stringResource(R.string.home_favorites)) { onNavigate(Route.Favorites) } }
                 item { HomeRow(Icons.AutoMirrored.Filled.QueueMusic, stringResource(R.string.home_most_played)) { onNavigate(Route.MostPlayed) } }
                 item { HomeRow(Icons.Filled.NewReleases, stringResource(R.string.home_recently_added)) { onNavigate(Route.RecentlyAdded) } }
                 item { HomeRow(Icons.Filled.History, stringResource(R.string.home_recently_played)) { onNavigate(Route.RecentlyPlayed) } }

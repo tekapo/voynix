@@ -10,6 +10,10 @@ android-native/app/build.gradle.kts in one go.
 **Rule**: when you bump the version, add one entry at the top of this file
 (`## <version> — <YYYY-MM-DD>` followed by 1–3 bullets), written in English, and commit it together with the bump.
 
+## 0.47.1 — 2026-12-29
+- Android: the list of songs you gave a thumbs up is now called "Thumbs Up", as on the Mac, with a matching icon. "Favorites" now only means favorite albums.
+- The manual has new screenshots of the current Mac and Android apps.
+
 ## 0.47.0 — 2026-12-27
 - Mac: clicking a song while another plays only selects it, so the music no longer stops; double-click plays it. Deleting a playlist or removing a music folder asks first and says how many songs leave the library.
 - Mac: new Playback menu and shortcuts (⌘, ⌘N ⌘[ ⌘← ⌘→ ⌘↑ ⌘↓), playlist renaming, a Back button on artist and album pages, a mute button, shorter right-click menus, and a docked play queue you can reorder by dragging.

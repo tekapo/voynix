@@ -9,7 +9,7 @@
     <string name="home_songs">曲</string>
     <string name="home_artists">アーティスト</string>
     <string name="home_albums">アルバム</string>
-    <string name="home_favorites">お気に入り</string>
+    <string name="home_favorites">高評価</string>
     <string name="home_most_played">よく再生する曲</string>
     <string name="home_recently_added">最近追加した項目</string>
     <string name="home_recently_played">最近再生した項目</string>
@@ -160,7 +160,7 @@
     <string name="sync_syncing">同期中...</string>
     <string name="sync_now">今すぐ同期</string>
     <string name="sync_files">曲ファイルも同期する</string>
-    <string name="sync_files_detail">オフにすると、プレイリスト・再生履歴・お気に入り・Podcastの再生位置だけを同期します</string>
+    <string name="sync_files_detail">オフにすると、プレイリスト・再生履歴・評価・お気に入りのアルバム・Podcastの再生位置だけを同期します</string>
     <string name="sync_skipped_files">%1$d曲は、曲ファイルも同期するときに追加されます</string>
     <string name="sync_auto_sync">自動同期</string>
     <string name="sync_auto_sync_detail">このWi-FiにMacが接続されているとき、約6時間ごとに自動的に同期します</string>
@@ -193,7 +193,7 @@
     <string name="settings_skip_min">除外するスキップ回数</string>
     <string name="settings_skip_min_value">スキップ %1$d回以上</string>
     <string name="settings_skip_more_than_plays">再生数より多いときだけ</string>
-    <string name="auto_favorites">お気に入り</string>
+    <string name="auto_favorites">高評価</string>
     <string name="auto_favorite_albums">お気に入りのアルバム</string>
     <string name="auto_most_played">よく再生する曲</string>
     <string name="auto_recently_added">最近追加した項目</string>
