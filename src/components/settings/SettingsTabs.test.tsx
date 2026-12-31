@@ -19,6 +19,8 @@ function makeProps(over: Partial<Props> = {}): Props {
         onRescanFolder: () => {},
         onImportXml: () => {},
         onSetFolderKind: () => {},
+        autoAddNewFiles: true,
+        onToggleAutoAddNewFiles: () => {},
         showPathColumn: false,
         onTogglePathColumn: () => {},
         excludeDisliked: true,
@@ -154,6 +156,16 @@ describe("Music Folders tab", () => {
 
         fireEvent.change(screen.getByRole("combobox", { name: "Kind for /music/a" }), { target: { value: "podcast" } });
         expect(onSetFolderKind).toHaveBeenCalledWith(a, "podcast");
+    });
+
+    it("turns the automatic check for new files off", () => {
+        const onToggleAutoAddNewFiles = vi.fn();
+        render(<SettingsModal {...makeProps({ onToggleAutoAddNewFiles })} />);
+        openTab("Music Folders");
+        const toggle = screen.getByRole("checkbox", { name: "Add new files automatically" });
+        expect(toggle).toBeChecked();
+        fireEvent.click(toggle);
+        expect(onToggleAutoAddNewFiles).toHaveBeenCalledWith(false);
     });
 
     it("shows scan progress with a cancel button, and locks the folder actions while scanning", () => {

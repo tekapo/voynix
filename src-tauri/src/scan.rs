@@ -8,7 +8,7 @@ use crate::identity::{
 use crate::tags::{read_tag_summary, TagSummary};
 use serde::{Deserialize, Serialize};
 use siphasher::sip::SipHasher13;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -156,6 +156,71 @@ pub async fn scan_music_dir(
     })
     .await
     .map_err(|e| e.to_string())
+}
+
+/// Reads only the files under `directory` that aren't in `known_paths` yet, for
+/// the periodic background check. Unlike `scan_music_dir`, the result is not the
+/// folder's full contents: the caller must only ever *add* these tracks.
+/// Has no progress events and ignores `cancel_scan`, which belong to the scans
+/// the user starts.
+#[tauri::command]
+pub async fn scan_new_files(directory: String, known_paths: Vec<String>) -> Result<ScanResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let known: HashSet<String> = known_paths.into_iter().collect();
+        scan_new_files_blocking(Path::new(&directory), &known, unix_now())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn scan_new_files_blocking(dir: &Path, known: &HashSet<String>, now: u64) -> Result<ScanResult, String> {
+    if let Some(err) = missing_folder_error(dir) {
+        return Err(err);
+    }
+    // Known paths go first, so a large library costs one directory walk and no
+    // per-file metadata reads.
+    let files: Vec<PathBuf> = list_audio_files(dir)
+        .into_iter()
+        .filter(|p| !known.contains(p.to_string_lossy().as_ref()))
+        .filter(|p| !is_dataless(p))
+        .filter(|p| change_times(p).is_some_and(|(mtime, ctime)| is_settled(mtime, ctime, now)))
+        .collect();
+    let outcome = scan_files(&files, &HashMap::new(), &AtomicBool::new(false), |_, _| {});
+    Ok(ScanResult {
+        tracks: outcome.tracks,
+        scanned_path: dir.to_string_lossy().to_string(),
+        hash_cache: outcome.hash_cache,
+        cancelled: outcome.cancelled,
+        skipped_cloud: outcome.skipped_cloud,
+    })
+}
+
+/// How long a new file must have been left alone before the background check
+/// picks it up, so a download or conversion in progress isn't read half-written.
+const SETTLE_SECS: u64 = 120;
+
+/// True when neither timestamp (seconds since epoch) falls in the last
+/// `SETTLE_SECS`. ctime matters because a copy can keep the original's old
+/// mtime. A time in the future is ignored: waiting for it could take forever.
+fn is_settled(mtime: u64, ctime: u64, now: u64) -> bool {
+    [mtime, ctime].iter().all(|&t| t > now || now - t >= SETTLE_SECS)
+}
+
+/// (mtime, ctime) in seconds since epoch, or `None` if unreadable.
+fn change_times(path: &Path) -> Option<(u64, u64)> {
+    let meta = std::fs::metadata(path).ok()?;
+    let mtime = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    #[cfg(unix)]
+    let ctime = u64::try_from(std::os::unix::fs::MetadataExt::ctime(&meta)).unwrap_or(0);
+    #[cfg(not(unix))]
+    let ctime = mtime;
+    Some((mtime, ctime))
+}
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
 }
 
 #[tauri::command]
@@ -369,6 +434,13 @@ fn scan_directory(
     cancel: &AtomicBool,
     progress: impl Fn(usize, usize),
 ) -> ScanOutcome {
+    scan_files(&list_audio_files(base_dir), hash_cache, cancel, progress)
+}
+
+/// Pass 1: list candidate files. `WalkDir` only reads directory entries here,
+/// never file contents, so this stays fast and safe even when `base_dir` is a
+/// cloud-synced folder full of un-downloaded placeholders.
+fn list_audio_files(base_dir: &Path) -> Vec<PathBuf> {
     let supported_extensions = ["mp3", "m4a", "flac"];
     let is_supported = |p: &Path| {
         p.extension()
@@ -377,17 +449,23 @@ fn scan_directory(
             .unwrap_or(false)
     };
 
-    // Pass 1: list candidate files. `WalkDir` only reads directory entries here,
-    // never file contents, so this stays fast and safe even when `base_dir` is a
-    // cloud-synced folder full of un-downloaded placeholders.
-    let files: Vec<PathBuf> = WalkDir::new(base_dir)
+    WalkDir::new(base_dir)
         .into_iter()
         .filter_map(|e| e.ok())
         .filter(|e| e.file_type().is_file())
         .map(walkdir::DirEntry::into_path)
         .filter(|p| is_supported(p))
-        .collect();
+        .collect()
+}
 
+/// Pass 2: read tags + hash. This is where cloud downloads would be triggered,
+/// so it's the part the user can cancel and where placeholders are skipped.
+fn scan_files(
+    files: &[PathBuf],
+    hash_cache: &HashMap<String, (u64, u64, String)>,
+    cancel: &AtomicBool,
+    progress: impl Fn(usize, usize),
+) -> ScanOutcome {
     let total = files.len();
     let mut tracks = Vec::with_capacity(total);
     let mut fresh_cache = Vec::with_capacity(total);
@@ -395,8 +473,6 @@ fn scan_directory(
     let mut cancelled = false;
     progress(0, total);
 
-    // Pass 2: read tags + hash. This is where cloud downloads would be triggered,
-    // so it's the part the user can cancel and where placeholders are skipped.
     for (i, path) in files.iter().enumerate() {
         if cancel.load(Ordering::Relaxed) {
             cancelled = true;
@@ -518,6 +594,46 @@ mod tests {
 
         let gone = dir.path().join("does-not-exist");
         assert!(missing_folder_error(&gone).unwrap().contains("Folder not found"));
+    }
+
+    /// Far enough ahead that a file just created by the test counts as settled.
+    fn later() -> u64 {
+        unix_now() + 1000
+    }
+
+    #[test]
+    fn is_settled_waits_two_minutes_and_ignores_future_times() {
+        assert!(!is_settled(1000, 1000, 1119));
+        assert!(is_settled(1000, 1000, 1120));
+        assert!(!is_settled(10, 1000, 1010)); // a copy: old mtime, fresh ctime
+        assert!(is_settled(9_999, 1000, 1500)); // mtime in the future
+    }
+
+    #[test]
+    fn scan_new_files_returns_only_unknown_supported_files() {
+        let dir = tempdir().unwrap();
+        for n in ["old.mp3", "new.mp3", "temp.webm"] {
+            File::create(dir.path().join(n)).unwrap();
+        }
+        let known = HashSet::from([dir.path().join("old.mp3").to_string_lossy().to_string()]);
+        let r = scan_new_files_blocking(dir.path(), &known, later()).unwrap();
+        assert_eq!(r.tracks.iter().map(|t| t.file_name.as_str()).collect::<Vec<_>>(), ["new.mp3"]);
+        assert_eq!(r.hash_cache.len(), 1);
+    }
+
+    #[test]
+    fn scan_new_files_skips_a_file_still_being_written() {
+        let dir = tempdir().unwrap();
+        File::create(dir.path().join("new.mp3")).unwrap();
+        // +1: a clock read just before the file's own timestamp would otherwise see it as "future".
+        let r = scan_new_files_blocking(dir.path(), &HashSet::new(), unix_now() + 1).unwrap();
+        assert!(r.tracks.is_empty());
+    }
+
+    #[test]
+    fn scan_new_files_rejects_a_missing_folder() {
+        let dir = tempdir().unwrap();
+        assert!(scan_new_files_blocking(&dir.path().join("gone"), &HashSet::new(), later()).is_err());
     }
 
     #[test]

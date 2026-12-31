@@ -23,6 +23,7 @@ import { usePlaylistActions } from "./hooks/usePlaylistActions";
 import { useQueue } from "./hooks/useQueue";
 import { createKeyedSingleFlight } from "./lib/singleFlight";
 import { useScanFolders } from "./hooks/useScanFolders";
+import { useAutoRescan } from "./hooks/useAutoRescan";
 import { useSyncServer } from "./hooks/useSyncServer";
 import { useRemoteServer } from "./hooks/useRemoteServer";
 import { useTauriEvent } from "./hooks/useTauriEvent";
@@ -187,6 +188,10 @@ function App() {
   // Default on; persisted as "auto_update_check".
   const [autoUpdateCheck, setAutoUpdateCheck, loadAutoUpdateCheck] = usePersistedSetting(
     "auto_update_check", true, raw => raw !== "0", v => v ? "1" : "0");
+  // Pick up new files in the music folders by itself (useAutoRescan.ts).
+  // Default on; persisted as "auto_add_new_files".
+  const [autoAddFiles, setAutoAddFiles, loadAutoAddFiles] = usePersistedSetting(
+    "auto_add_new_files", true, raw => raw !== "0", v => v ? "1" : "0");
   // The saved auto-check choice has been read from the DB (set by initialize()).
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const updater = useUpdater(autoUpdateCheck, settingsLoaded);
@@ -488,11 +493,12 @@ function App() {
       loadSkipMin(),
       loadSkipMoreThanPlays(),
       loadAutoUpdateCheck(),
+      loadAutoAddFiles(),
       loadPodcastSpeed(),
       loadIsLyricsOpen(),
     ]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loadShowPathColumn, loadTrackColumnWidths, loadUiLanguage, loadUiTheme, loadPodcastNoShuffle, loadExcludeDisliked, loadExcludeSkipped, loadSkipMin, loadSkipMoreThanPlays, loadAutoUpdateCheck, loadPodcastSpeed, loadIsLyricsOpen]);
+  }, [loadShowPathColumn, loadTrackColumnWidths, loadUiLanguage, loadUiTheme, loadPodcastNoShuffle, loadExcludeDisliked, loadExcludeSkipped, loadSkipMin, loadSkipMoreThanPlays, loadAutoUpdateCheck, loadAutoAddFiles, loadPodcastSpeed, loadIsLyricsOpen]);
 
   // Load data on startup
   useEffect(() => {
@@ -672,11 +678,12 @@ function App() {
     scanFolders, isScanning, scanProgress, artworkProgress, refreshScanFolders, cancelScan, cancelThumbPrewarm,
     handleAddScanFolder, handleRescanFolders, handleRescanFolder,
     handleRemoveScanFolder, handleSetFolderKind, handleImportXml,
-    registerFolder, setIsScanning,
+    autoAddNewFiles, registerFolder, setIsScanning,
   } = useScanFolders({
     playlists, refreshPlaylists, currentPlaylistId,
     setCurrentPlaylistId, setViewMode, deletePlaylist, setError, notify,
   });
+  useAutoRescan(autoAddFiles, settingsLoaded, autoAddNewFiles);
 
   const requestRemoveFolder = (folder: ScanFolder) => {
     const pl = playlists.find(p => p.id === folder.playlist_id);
@@ -1519,7 +1526,11 @@ function App() {
   // initial load, when playlists arrive after mount). `isPlaying` and `shuffle`
   // are read but deliberately NOT deps — we don't want a keystroke in the search
   // box or a play/pause to re-arm.
+  const armedViewRef = useRef("");
   useEffect(() => {
+    const view = JSON.stringify([viewMode, currentPlaylistId, viewFilter]);
+    const sameView = armedViewRef.current === view;
+    armedViewRef.current = view;
     if (isPlaying) return;
     // Play was requested but the load hasn't finished (isPlaying is still false):
     // re-arming now would swap the track out from under the pending load.
@@ -1528,6 +1539,11 @@ function App() {
     // The restore effect just armed the saved track (which may not be row 0);
     // let it stand this once.
     if (restoredRef.current) { restoredRef.current = false; return; }
+    // Same view, but its first row changed (a new file was added, or the list was
+    // re-sorted): keep a paused or restored track, with its queue and position.
+    const inUse = currentTrack && (loadedTrackIdRef.current === currentTrack.id
+        || pendingSeekRef.current?.trackId === currentTrack.id);
+    if (sameView && inUse && allTracks.some(t => t.id === currentTrack.id)) return;
     const { tracks, track } = armRef.current;
     if (!track || currentTrack?.id === track.id) return;
     const nav = navRef.current;
@@ -1982,6 +1998,8 @@ function App() {
           onRescanFolder={handleRescanFolder}
           onImportXml={handleImportXml}
           onSetFolderKind={handleSetFolderKind}
+          autoAddNewFiles={autoAddFiles}
+          onToggleAutoAddNewFiles={setAutoAddFiles}
           showPathColumn={showPathColumn}
           onTogglePathColumn={handleTogglePathColumn}
           excludeDisliked={excludeDisliked}

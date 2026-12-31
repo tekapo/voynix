@@ -83,6 +83,7 @@ describe("backup export/import round-trip over real SQLite", () => {
         await withDevice(source, async () => {
             await setSetting("ui_language", "ja");
             await setSetting("show_path_column", "1");
+            await setSetting("auto_add_new_files", "0");
             // Not in BACKUP_SETTING_KEYS — must never travel.
             await setSetting("device_id", "source-device-id");
 
@@ -108,7 +109,7 @@ describe("backup export/import round-trip over real SQLite", () => {
 
         const backup = await withDevice(source, () => buildBackup("0.15.0"));
 
-        expect(backup.settings).toEqual({ ui_language: "ja", show_path_column: "1" });
+        expect(backup.settings).toEqual({ ui_language: "ja", show_path_column: "1", auto_add_new_files: "0" });
         expect(backup.playlists).toHaveLength(1);
         expect(backup.playlists[0]).toMatchObject({ name: "My Mix", type: "custom", sync_to_device: 1 });
         if (backup.playlists[0].type !== "custom" && backup.playlists[0].type !== "xml") throw new Error("unexpected type");
@@ -124,6 +125,7 @@ describe("backup export/import round-trip over real SQLite", () => {
             await importSettings(backup.settings);
             expect(await getSetting("ui_language")).toBe("ja");
             expect(await getSetting("show_path_column")).toBe("1");
+            expect(await getSetting("auto_add_new_files")).toBe("0");
             // device_id was never in the backup, so importing it can't have set one.
             expect(await getSetting("device_id")).toBeNull();
 

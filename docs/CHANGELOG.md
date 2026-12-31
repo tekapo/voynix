@@ -10,6 +10,10 @@ android-native/app/build.gradle.kts in one go.
 **Rule**: when you bump the version, add one entry at the top of this file
 (`## <version> — <YYYY-MM-DD>` followed by 1–3 bullets), written in English, and commit it together with the bump.
 
+## 0.48.0 — 2026-12-31
+- Mac: new files in your music folders are added automatically while Voynix is open (checked at launch and every 15 minutes). Existing songs, their order and podcast positions are left alone; deleted files and tag changes still need Rescan All. You can turn it off in Settings → Music Folders.
+- Mac: a paused song, its position and the queue now stay in the player when a new song lands at the top of the open list or you re-sort it.
+
 ## 0.47.1 — 2026-12-29
 - Android: the list of songs you gave a thumbs up is now called "Thumbs Up", as on the Mac, with a matching icon. "Favorites" now only means favorite albums.
 - The manual has new screenshots of the current Mac and Android apps.

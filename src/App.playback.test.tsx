@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke, listen, resetAppTestMocks } from "./test/renderApp";
 import { seedLibrary } from "./test/seedLibrary";
 import { FakeEngine, installFakeEngine } from "./test/fakeEngine";
-import { _resetInitForTests, getAllTracks, getTrackPlayState, initDb, loadLastPlayback, saveLastPlayback } from "./db";
+import { _resetInitForTests, addScanFolder, getAllTracks, getTrackPlayState, initDb, loadLastPlayback, saveLastPlayback } from "./db";
 
 import App from "./App";
 
@@ -586,6 +586,57 @@ describe("cold-start restore", () => {
         await waitFor(() => expect(within(playerBar()).getByText("Episode 2")).toBeInTheDocument());
         expect(within(trackList()).getByText("Episode 1")).toBeInTheDocument();
         expect(within(trackList()).queryByText("Aurora")).not.toBeInTheDocument();
+    });
+});
+
+// New files are added while nobody is watching (useAutoRescan.ts), so a track
+// that lands at the top of the open playlist must not take over the player.
+// Driven through Rescan All: same refresh, without waiting for the timer.
+describe("a new file at the top of the open playlist", () => {
+    async function rescanWithNewFirstTrack(rockPlaylistId: string) {
+        const all = (await getAllTracks()).filter(t => t.file_path.startsWith("/music/"));
+        const first = { ...all[0], id: "t-first", title: "Aardvark", album: "AAA", artist: "AAA", file_path: "/music/aaa/01.mp3", file_name: "01.mp3" };
+        await addScanFolder("/music", rockPlaylistId);
+        invoke.mockImplementation(async (cmd: string) => cmd === "scan_music_dir"
+            ? { tracks: [first, ...all], scanned_path: "/music", hash_cache: [], cancelled: false, skipped_cloud: 0 }
+            : null);
+    }
+    async function rescan() {
+        fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+        fireEvent.click(await screen.findByRole("tab", { name: "Music Folders" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Rescan All" }));
+        await waitFor(() => expect(trackList().querySelector(".cell-title")).toHaveTextContent("Aardvark"));
+    }
+
+    it("leaves a paused track in the player", async () => {
+        const lib = await seedLibrary();
+        await rescanWithNewFirstTrack(lib.rockPlaylistId);
+        render(<App />);
+        await screen.findByText("Aurora");
+        await playRow("Borealis");
+        fireEvent.click(playPauseButton());
+        await waitFor(() => expect(playPauseButton()).toHaveAttribute("aria-label", "Play"));
+
+        await rescan();
+        expect(within(playerBar()).getByText("Borealis")).toBeInTheDocument();
+        expect(within(playerBar()).queryByText("Aardvark")).not.toBeInTheDocument();
+    });
+
+    it("leaves the restored track and its position alone", async () => {
+        const lib = await seedLibrary();
+        await rescanWithNewFirstTrack(lib.rockPlaylistId);
+        await saveLastPlayback({
+            trackId: "t-a-2", position: 75, viewMode: "playlist", playlistId: lib.rockPlaylistId, viewFilter: null,
+        });
+        render(<App />);
+        await waitFor(() => expect(within(playerBar()).getByText("Borealis")).toBeInTheDocument());
+
+        await rescan();
+        expect(within(playerBar()).getByText("Borealis")).toBeInTheDocument();
+        fireEvent.click(playPauseButton());
+        await waitFor(() => expect(playPauseButton()).toHaveAttribute("aria-label", "Pause"));
+        expect(engine.loadCalls.map(c => c.track.id)).toEqual(["t-a-2"]);
+        expect(engine.currentTime).toBe(75);
     });
 });
 
