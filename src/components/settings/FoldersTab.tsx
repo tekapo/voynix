@@ -14,6 +14,8 @@ export interface FoldersTabProps {
     onRescanFolder: (folder: ScanFolder) => void;
     onImportXml: () => void;
     onSetFolderKind: (folder: ScanFolder, kind: TrackKind) => void;
+    autoAddNewFiles: boolean;
+    onToggleAutoAddNewFiles: (value: boolean) => void;
 }
 
 export const FoldersTab: React.FC<FoldersTabProps> = ({
@@ -27,6 +29,8 @@ export const FoldersTab: React.FC<FoldersTabProps> = ({
     onRescanFolder,
     onImportXml,
     onSetFolderKind,
+    autoAddNewFiles,
+    onToggleAutoAddNewFiles,
 }) => {
     const { t } = useTranslation();
     return (
@@ -106,6 +110,16 @@ export const FoldersTab: React.FC<FoldersTabProps> = ({
                 ) : (
                     <p className="settings-empty">{t('settings.noFoldersYet')}</p>
                 )}
+
+                <label className="settings-toggle">
+                    <input
+                        type="checkbox"
+                        checked={autoAddNewFiles}
+                        onChange={e => onToggleAutoAddNewFiles(e.target.checked)}
+                    />
+                    {t('settings.autoAddNewFiles')}
+                </label>
+                <p className="settings-hint">{t('settings.autoAddNewFilesHint')}</p>
 
                 <div className="settings-folder-actions">
                     <button

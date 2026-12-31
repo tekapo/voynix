@@ -17,9 +17,11 @@ import {
     addTracksToPlaylist,
     createPlaylist,
     getAllTracks,
+    getPlaylists,
     getScanFolders,
     initDb,
     setPlaylistTrackOrder,
+    setSetting,
 } from "./db";
 import type { ScanResult, Track } from "./types";
 
@@ -449,4 +451,34 @@ describe("Import iTunes Library", () => {
 
         await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("iTunes import cancelled — nothing was added.")); // the banner text is mirrored into this live region
     });
+});
+
+describe("the automatic check for new files", () => {
+    // Real timers: the app's first check runs 5 s after launch.
+    async function launchWithNewFile() {
+        invoke.mockImplementation(async (cmd: string) => cmd === "scan_new_files"
+            ? scanResult([scanTrack({ id: "t-late", title: "Late Arrival", file_path: "/music/rock/late.mp3", file_name: "late.mp3" })])
+            : null);
+        const seeded = await seedLibrary();
+        await addScanFolder("/music/rock", seeded.rockPlaylistId);
+        return seeded;
+    }
+
+    it("adds a file that appeared since the last scan", async () => {
+        const seeded = await launchWithNewFile();
+        render(<App />);
+        await screen.findByText("Aurora");
+        await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("1 new song added"), { timeout: 8000 });
+        const rock = (await getPlaylists()).find(p => p.id === seeded.rockPlaylistId)!;
+        expect(rock.tracks.map(t => t.title)).toContain("Late Arrival");
+    }, 10_000);
+
+    it("doesn't run when turned off", async () => {
+        await launchWithNewFile();
+        await setSetting("auto_add_new_files", "0");
+        render(<App />);
+        await screen.findByText("Aurora");
+        await new Promise(resolve => setTimeout(resolve, 6000));
+        expect(invoke).not.toHaveBeenCalledWith("scan_new_files", expect.anything());
+    }, 10_000);
 });

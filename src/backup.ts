@@ -21,6 +21,7 @@ export const BACKUP_SETTING_KEYS = [
     "ui_theme",
     "show_path_column",
     "track_column_widths",
+    "auto_add_new_files",
     "podcast_no_shuffle",
     "exclude_disliked_from_lists",
     "exclude_skipped_from_lists",

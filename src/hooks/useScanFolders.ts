@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import i18n from "../i18n";
 import { albumOf, isFolderAlbum } from "../albumName";
 import { COMPILATION_ARTIST, invalidateAlbumArt } from "../albumArt";
@@ -14,9 +14,13 @@ import {
   createPlaylist as dbCreatePlaylist,
   deleteOrphanedTracksUnder,
   deletePlaylist as dbDeletePlaylist,
+  getAllTracks,
+  getPlaylists,
   getPlaylistTrackPositions,
   getScanFolders,
+  getSeenFilePaths,
   loadHashCache,
+  pruneHashCacheUnder,
   reapplyPlaylistKind,
   removeScanFolder,
   saveHashCache,
@@ -56,7 +60,16 @@ export function useScanFolders({
   notify,
 }: UseScanFoldersParams) {
   const [scanFolders, setScanFolders] = useState<ScanFolder[]>([]);
-  const [isScanning, setIsScanning] = useState(false);
+  const [isScanning, setIsScanningState] = useState(false);
+  // Same value, readable at once by autoAddNewFiles (state lags until a render).
+  const isScanningRef = useRef(false);
+  const setIsScanning = useCallback((value: boolean) => {
+    isScanningRef.current = value;
+    setIsScanningState(value);
+  }, []);
+  // The background pass in progress, if any. Everything here that rewrites a
+  // folder's playlist awaits it first, so the two never interleave.
+  const autoAddRef = useRef<Promise<void> | null>(null);
   // Per-file progress emitted by the native scanner while isScanning is true.
   const [scanProgress, setScanProgress] = useState<{ done: number; total: number } | null>(null);
   // Per-album progress from prewarmForTracks below, shown in the sidebar once
@@ -201,6 +214,7 @@ export function useScanFolders({
   // Does not touch isScanning/setError bookkeeping beyond what scanWithCache
   // already does; callers own the surrounding try/finally.
   async function registerFolder(path: string, defaultKind?: TrackKind): Promise<{ playlistId: string; result: ScanResult } | null> {
+    await autoAddRef.current;
     const result = await scanWithCache("scan_music_dir", { directory: path });
     if (result.cancelled) {
       notify(i18n.t("scanFolders.scanCancelled"), "info");
@@ -279,6 +293,7 @@ export function useScanFolders({
     // prune here because scan_music_dir already rejected an unreachable
     // folder above instead of returning zero tracks.
     await deleteOrphanedTracksUnder(folder.path);
+    await pruneHashCacheUnder(folder.path, result.tracks.map(t => t.file_path));
 
     return result;
   };
@@ -287,6 +302,7 @@ export function useScanFolders({
     if (scanFolders.length === 0) return;
     try {
       setIsScanning(true);
+      await autoAddRef.current;
       let cancelled = false;
       let skippedCloud = 0;
       for (const folder of scanFolders) {
@@ -313,6 +329,7 @@ export function useScanFolders({
   const handleRescanFolder = async (folder: ScanFolder) => {
     try {
       setIsScanning(true);
+      await autoAddRef.current;
       const result = await rescanFolder(folder);
       await refreshScanFolders();
       await refreshPlaylists();
@@ -326,8 +343,59 @@ export function useScanFolders({
     }
   };
 
+  // The periodic background check (see useAutoRescan.ts): append files that have
+  // appeared in the registered folders since the last scan. Add-only on purpose
+  // — unlike rescanFolder it never clears a playlist or prunes tracks, so a
+  // cloud folder that briefly looks empty can't cost anyone their library while
+  // nobody is watching. Failures are only logged; the next pass tries again.
+  const autoAddNewFiles = async (): Promise<void> => {
+    if (isScanningRef.current || autoAddRef.current) return;
+    const pass = addNewFiles().catch(e => console.error("Failed to check for new files:", e));
+    autoAddRef.current = pass;
+    try {
+      await pass;
+    } finally {
+      autoAddRef.current = null;
+    }
+  };
+
+  async function addNewFiles() {
+    const folders = (await getScanFolders()).filter(f => f.playlist_id);
+    if (folders.length === 0) return;
+    // Not just the playlist's tracks: one the user took off it must not come back.
+    const knownPaths = await getSeenFilePaths();
+    const added = new Map<string, Track>();
+    for (const folder of folders) {
+      // The user started a scan, which will pick up the rest anyway.
+      if (isScanningRef.current) break;
+      try {
+        const result = await invoke<ScanResult>("scan_new_files", { directory: folder.path, knownPaths });
+        if (result.tracks.length === 0) continue;
+        // Read after the scan: the playlist may have been deleted meanwhile.
+        const playlist = (await getPlaylists()).find(p => p.id === folder.playlist_id);
+        if (!playlist) continue;
+        // The kind goes on the new tracks only. reapplyPlaylistKind would also
+        // reset the ones the user has changed by hand.
+        const kind = playlist.kind && playlist.kind !== 'music' ? playlist.kind : folder.default_kind ?? 'music';
+        await addTracksToPlaylist(playlist.id, result.tracks, kind);
+        result.tracks.forEach(t => added.set(t.file_path, t));
+        await saveHashCache(result.hash_cache);
+      } catch (e) {
+        console.error(`Failed to add new files from ${folder.path}:`, e);
+      }
+    }
+    if (added.size === 0) return;
+    await refreshPlaylists();
+    notify(i18n.t("scanFolders.newFilesAdded", { count: added.size }), "success");
+    // Whole albums, not just the new files: several artists on one album can
+    // only be recognised with all of its tracks at hand.
+    const albums = new Set([...added.values()].map(albumOf));
+    void prewarmForTracks((await getAllTracks()).filter(t => albums.has(albumOf(t))));
+  }
+
   const handleRemoveScanFolder = async (folder: ScanFolder) => {
     try {
+      await autoAddRef.current;
       if (folder.playlist_id) {
         await dbDeletePlaylist(folder.playlist_id);
         if (currentPlaylistId === folder.playlist_id) {
@@ -347,6 +415,7 @@ export function useScanFolders({
   async function importXml(path: string) {
     setIsScanning(true);
     try {
+      await autoAddRef.current;
       const result = await scanWithCache("import_itunes_xml", { xmlPath: path });
       if (result.cancelled) {
         notify(i18n.t("scanFolders.importCancelled"), "info");
@@ -409,6 +478,7 @@ export function useScanFolders({
     handleRemoveScanFolder,
     handleSetFolderKind,
     handleImportXml,
+    autoAddNewFiles,
     registerFolder,
     setIsScanning,
   };

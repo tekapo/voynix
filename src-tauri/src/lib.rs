@@ -301,6 +301,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             greet,
             scan::scan_music_dir,
+            scan::scan_new_files,
             scan::import_itunes_xml,
             scan::cancel_scan,
             start_sync_server,

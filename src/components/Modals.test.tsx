@@ -18,6 +18,8 @@ function makeProps(over: Partial<React.ComponentProps<typeof SettingsModal>> = {
         onRescanFolder: () => {},
         onImportXml: () => {},
         onSetFolderKind: () => {},
+        autoAddNewFiles: true,
+        onToggleAutoAddNewFiles: () => {},
         showPathColumn: false,
         onTogglePathColumn: () => {},
         excludeDisliked: true,
